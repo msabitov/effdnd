@@ -1,74 +1,42 @@
 /**
- * DnD actor attributes
+ * EffDnD — Self-confident Drag and Drop
+ *
+ * Data-attribute based library
+ *
+ * Usage:
+ *   import { onDrag, onDrop } from 'effdnd';
+ *
+ *   onDrag((e) => console.log(e));
+ *   onDrop((e) => console.log(e));
+ *
+ * HTML:
+ *   <div data-dnd-scope="list" data-dnd-reorder="y">
+ *     <div data-dnd-item="1">
+ *        <span data-dnd-trigger>⠿</span> Item 1
+ *     </div>
+ *     <div data-dnd-item="2">
+ *        <span data-dnd-trigger>⠿</span> Item 2
+ *     </div>
+ *     <div data-dnd-target="trash" data-dnd-transfer="remove">🗑️</div>
+ *   </div>
  */
-export interface IActorAttrs {
-    /**
-     * Item name
-     */
-    item?: string;
-    /**
-     * Scope name
-     */
-    scope?: string;
-    /**
-     * Target name
-     */
-    target?: string;
-    /**
-     * Actor state
-     */
-    state?: 'active' | 'passive';
-    /**
-     * Reset target state styles
-     */
-    unstyled?: boolean | 'target' | 'scope';
-    /**
-     * Display contents
-     */
-    contents?: boolean;
-    /**
-     * Item mode
-     */
-    'item-mode'?: 'keep' | 'clone';
-    /**
-     * Target mode
-     */
-    'target-mode'?: 'append' | 'prepend' | 'remove';
-    /**
-     * Scope mode
-     */
-    'scope-mode'?: 'order-x' | 'order-y';
-    /**
-     * Scope transition duration
-     */
-    'scope-dur'?: number;
-    /**
-     * Scope transition delay
-     */
-    'scope-del'?: number;
-    /**
-     * Scope transition timing-function
-     */
-    'scope-tf'?: string;
-}
+
+/* ───────────────────────────── Types ───────────────────────────── */
+
 /**
- * DnD trigger attributes
+ * Trigger params
  */
-export interface ITriggerAttrs {
+export type TriggerParams = {
     /**
-     * Item name
-     * @description
-     * If the value is "#" then it will use `effnd-trigger` as scope
+     * Item key
      */
     item?: string;
     /**
-     * Bounding scope name
-     * @description
-     * If the value is "#" then it will use `document.body` as scope
+     * Scope key
      */
     scope?: string;
     /**
-     * Target name or its prefix
+     * Targets key prefix
      */
     target?: string;
     /**
@@ -76,783 +44,1094 @@ export interface ITriggerAttrs {
      */
     dist?: string;
     /**
-     * Triggering mouse button
-     * @description
-     * Any mouse button if not specified
-     */
-    btn?: '0' | '1' | '2';
-    /**
      * DnD axis
      */
     axis?: string;
-    /**
-     * Triggering event
-     * @description
-     * Both 'touch' and 'mouse' by default
-     */
-    event?: 'touch' | 'mouse';
-    /**
-     * Transition duration
-     */
-    dur?: string;
-    /**
-     * Transition delay
-     */
-    del?: string;
-    /**
-     * Transition timing-function
-     */
-    tf?: string;
-}
-/**
- * DnD trigger element 
- */
-export interface ITriggerElement extends HTMLElement {
-    /**
-     * Is trigger active
-     */
-    isActive: boolean;
-    /**
-     * DnD item y-offset
-     */
-    dndY: number;
-    /**
-     * DnD item x-offset
-     */
-    dndX: number;
-    /**
-     * DnD item
-     */
-    dndItem: HTMLElement;
-    /**
-     * DnD scope
-     */
-    dndScope: HTMLElement;
-    /**
-     * DnD targets
-     */
-    dndTargets: Set<HTMLElement>;
-    /**
-     * Reset DnD translate
-     */
-    resetDnD(): void;
-}
-
-type TDnDElement = HTMLElement | null | undefined;
-
-export type TRefs = {
-    index: number;
-    nextIndex: number;
-    trigger: ITriggerElement;
-    item:  TDnDElement;
-    clone: TDnDElement;
-    scope: TDnDElement;
-    target: TDnDElement;
-    areas: Set<HTMLElement>;
-};
-
-export type TKeys = {
-    item: string,
-    scope: string,
-    target: string,
-    areas: Set<string>
-};
-
-// string utils
-
-const space = (...params: (string | number)[]) => params.join(' ');
-
-// constants
-const EVENT_NAME = 'effdnd';
-export const TRIGGER_TAG = EVENT_NAME + '-trigger';
-export const ACTOR_TAG = EVENT_NAME + '-actor';
-const BTN = 'btn';
-const DUR = 'dur';
-const DEL = 'del';
-const TF = 'tf';
-const OPACITY = 'opacity';
-const ZERO = '0px';
-const MOUSE = 'mouse';
-const MOVE = 'move';
-const MOUSE_DOWN = MOUSE + 'down' as 'mousedown';
-const MOUSE_MOVE = MOUSE + MOVE as 'mousemove';
-const MOUSE_UP = MOUSE + 'up' as 'mouseup';
-const TOUCH = 'touch';
-const TOUCH_START = TOUCH + 'start' as 'touchstart';
-const TOUCH_MOVE = TOUCH + MOVE as 'touchmove';
-const TOUCH_END = TOUCH + 'end' as 'touchend';
-const TOUCH_CANCEL = TOUCH + 'cancel' as 'touchcancel';
-const CURSOR = 'cursor';
-const GRAB = 'grab';
-const GRABBING = GRAB + 'bing';
-const STOP_PROP = 'stopPropagation';
-const PREV_DEF = 'preventDefault';
-const GET_RECT = 'getBoundingClientRect';
-const REMOVE = 'remove'
-const EL = 'EventListener';
-const REM_EL = REMOVE + EL as 'removeEventListener';
-const ADD_EL = 'add' + EL as 'addEventListener';
-const ST = 'style';
-const ATTR = 'Attribute'
-const GET = 'get';
-const SET= 'set';
-const GET_ATTR = GET + ATTR as 'getAttribute';
-const SET_ATTR = SET + ATTR as 'setAttribute';
-const REMOVE_ATTR = REMOVE + ATTR as 'removeAttribute';
-const NAME = 'name';
-const DIS_BLOCK = 'display:block;';
-const STATE = 'state';
-const PX = 'px';
-const AUTO = 'auto';
-const NONE = 'none';
-const ITEM = 'item';
-const TARGET = 'target';
-const SCOPE = 'scope';
-const SCOPE_DEL = SCOPE + '-' + DEL;
-const SCOPE_DUR = SCOPE + '-' + DUR;
-const SCOPE_TF = SCOPE + '-' + TF;
-const HOST = ':host';
-const ACTIVE = 'active';
-const PASSIVE = 'passive';
-const TARGET_SELECTOR = ACTOR_TAG + `[target]`;
-const STATE_ACTIVE = `[${STATE}=${ACTIVE}]`;
-const STATE_PASSIVE = `[${STATE}=${PASSIVE}]`;
-
-type TReorderItem = {
-    elem: HTMLElement;
-    rect: DOMRect;
 };
 
 /**
- * DnD event types
+ * EffDND event type
  */
-export const EVENT_TYPE = {
-    DP: 'drop',
-    DPL: 'dropleave',
-    DPE: 'dropenter',
-    DG: 'drag',
-    DGE: 'dragend',
-    DGS: 'dragstart',
-    ORD: 'order',
-    TF: 'transfer'
-} as const;
+export type EventType =
+    | 'dragstart'
+    | 'drag'
+    | 'dragend'
+    | 'dragenter'
+    | 'dragleave'
+    | 'drop'
+    | 'transfer'
+    | 'reorder';
 
-export type TEventType = typeof EVENT_TYPE[keyof typeof EVENT_TYPE];
+export type ReorderAxis = 'x' | 'y';
+export type TransferAction = 'append' | 'prepend' | 'remove';
 
-export type TEventDetail = {
-    type: TEventType;
-    refs: TRefs;
-    keys: TKeys;
-    event: MouseEvent | TouchEvent;
-};
-
-interface TDnDEvent extends CustomEvent {
-    detail: TEventDetail;
+export interface Keys {
+    item: string;
+    scope: string;
+    target: string;
+}
+export interface DnDDetail {
+    type: EventType;
+    trigger: HTMLElement;
+    activeItem: HTMLElement;
+    passiveItem: HTMLElement | null;
+    scope: HTMLElement;
+    activeTarget: HTMLElement | null;
+    passiveTargets: HTMLElement[];
+    keys: Keys;
+    originalEvent: PointerEvent;
 }
 
-export type TDnDCallback = (event: TDnDEvent) => void;
+export interface DnDEvent extends CustomEvent<DnDDetail> {}
+export type DnDEventListener = (event: DnDEvent) => void;
 
-const dispatch = (element: TDnDElement, detail: TEventDetail) => element?.dispatchEvent(new CustomEvent(EVENT_NAME, {
-    bubbles: true,
-    detail
-}));
-const unobserve = (element: HTMLElement, callback: TDnDCallback) => element[REM_EL](EVENT_NAME, callback as unknown as EventListenerOrEventListenerObject);
-const observe = (element: HTMLElement, callback: TDnDCallback) => element[ADD_EL](EVENT_NAME, callback as unknown as EventListenerOrEventListenerObject);
+interface DragSession {
+    // elements
+    trigger: HTMLElement;
+    scope: HTMLElement;
+    activeItem: HTMLElement;
+    passiveItem: HTMLElement | null;
+    activeTarget: HTMLElement | null;
+    passiveTargets: HTMLElement[];
 
-// attribute handlers
-const setCloned = (elements: TDnDElement[]) => elements?.forEach((e) => e?.[SET_ATTR](STATE, 'cloned'));
-const setActive = (elements: TDnDElement[]) => elements?.forEach((e) => e?.[SET_ATTR](STATE, ACTIVE));
-const removeState = (elements: TDnDElement[]) => elements?.forEach((e) => e?.[REMOVE_ATTR](STATE));
-const setPassive = (elements: TDnDElement[] | Element[]) => elements?.forEach((e) => e?.[SET_ATTR](STATE, PASSIVE));
-// css handlers
-const attrExp = (attr: string, val?: string | number | null) => `[${attr}${val ? '=' + val : ''}]`;
-const propVal = (prop: string, val: string) => prop + ':' + val + ';';
-const rule = (selector: string, content: string) => selector + `{${content}}`;
-const color = (div = 2) => `oklch(from currentColor l c h / calc(alpha / ${div}))`;
-const rem = (val: number | string) => val  + 'rem';
-const getTargetByXY = (x: number, y: number): TDnDElement => document.elementFromPoint(x, y)?.closest(TARGET_SELECTOR);
-const defineShadowRoot = (element: HTMLElement, css: string) => {
-    const shadowRoot = element.shadowRoot || element.attachShadow({ mode: 'open' });
-    shadowRoot.innerHTML = `<slot></slot>`;
-    const stylesheet = new CSSStyleSheet();
-    stylesheet.replaceSync(css);
-    shadowRoot.adoptedStyleSheets = [stylesheet];
-};
-const BASE_SIZE = '0.2';
-const PASSIVE_SCOPE_CSS = propVal('box-shadow', space(ZERO, ZERO, rem(1), ZERO, color()));
-const ACTIVE_SCOPE_CSS = PASSIVE_SCOPE_CSS + propVal(OPACITY, '0.5');
-const PASSIVE_TARGET_CSS = propVal('outline', rem(BASE_SIZE) + ' dashed ' + color());
-const ACTIVE_TARGET_CSS = propVal('outline', rem(BASE_SIZE) + ' solid ' + color());
-const notUnstyled = (role: string) => `:not([unstyled=''],[unstyled=${role}])`;
-const square = (str: string) => `[${str}]`;
-const ACTOR_CSS = [
-    HOST + `{${DIS_BLOCK}position:relative;}`,
-    HOST + `([contents]){display:contents;}`,
-    HOST + `(${square(ITEM) + STATE_ACTIVE + notUnstyled(ITEM)}){${propVal(OPACITY, '0.75')};${propVal('z-index', '1000')}}`,
-    HOST + `(${square(ITEM) + '[state=cloned]' + notUnstyled(ITEM)}){${propVal(OPACITY, BASE_SIZE)};}`,
-    HOST + `(${square(SCOPE) + STATE_PASSIVE + notUnstyled(SCOPE)}){${PASSIVE_SCOPE_CSS}}`,
-    HOST + `(${square(SCOPE) + STATE_ACTIVE + notUnstyled(SCOPE)}){${ACTIVE_SCOPE_CSS}}`,
-    HOST + `(${square(TARGET) + STATE_PASSIVE + notUnstyled(TARGET)}){${PASSIVE_TARGET_CSS}}`,
-    HOST + `(${square(TARGET) + STATE_ACTIVE + notUnstyled(TARGET)}){${ACTIVE_TARGET_CSS}}`,
-].join('');
+    // params
+    transition: string;
+    dist?: number;
+    /** Combined/effective axis inside the reorder zone (triggerAxis ?? reorderAxis) */
+    axis?: 'x' | 'y';
+    /** Hard axis constraint from `data-dnd-trigger="axis:x|y"` — always applies */
+    triggerAxis?: 'x' | 'y';
+    /** Contextual axis from the reorder zone — only constrains while in-zone */
+    reorderAxis?: 'x' | 'y';
+    transferAction?: string;
 
-const svg = (val: string) => 'data:image/svg+xml,' + globalThis.encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" style="fill:currentColor;max-width:1em;max-height:1em;">${val}</svg>`);
-const circle = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="9.5"/>`;
-const circleX = (val: number) => circle(val, 37.5) + circle(val, 62.5);
-const circleY = (val: number) => circle(37.5, val) + circle(62.5, val);
-const svgContent = (axis = 'x') => {
-    const fn = axis === 'x' ? circleX : circleY; 
-    return svg([25,50,75].reduce((acc, i) => acc + fn(i), ''));
-};
-const fullIcon = svg(circleX(37.5) + circleX(62.5))
-const yIcon = svgContent('y');
-const xIcon = svgContent();
-
-const TRIGGER_CSS = rule(HOST, DIS_BLOCK + propVal(CURSOR, GRAB)) +
-    `:host(:empty)::after{width:1.5em;display:block;height:1.5em;content:url(${fullIcon});}` +
-    `:host([axis=x]:empty){content: url(${xIcon});}` +
-    `:host([axis=y]:empty){content: url(${yIcon});}`;
-const getXY = (elem: HTMLElement) => {
-    const translate = elem.style.translate.split(' ');
-    return {
-        x: Number.parseInt(translate[0] || '0'),
-        y: Number.parseInt(translate[1] || '0')
+    // reorder params
+    /** The [data-dnd-reorder] zone whose direct item children get permuted */
+    reorderContainer?: HTMLElement | null;
+    order?: {
+        prev: { elem: HTMLElement; rect: DOMRect }[];
+        next: { elem: HTMLElement; rect: DOMRect }[];
+        currentIndex: number;
+        nextIndex: number;
     };
-};
-
-const DEF_INI = {
-    marginLeft: 0,
-    marginRight: 0,
-    marginTop: 0,
-    marginBottom: 0,
-    width: 0,
-    height: 0
-};
-
-const DEF_TRANSITION = {
-    dur: 100,
-    del: 0,
-    tf: 'linear'
-};
-
-const getSubscribe = () => (trigger: ITriggerElement) => {
-    const resolveItem = () => trigger.dndItem;
-    const resolveScope =  () => trigger.dndScope;
-    const resolveAreas = () => new Set(trigger.dndTargets);
-    const resolveAttr = (name: string) => trigger[GET_ATTR](name);
-
-    const refs: TRefs = {
-        index: -1,
-        nextIndex: -1,
-        trigger,
-        clone: null,
-        item: null,
-        scope: null,
-        target: null,
-        areas: new Set()
-    };
-
-    const keys: TKeys = {
-        item: '',
-        scope: '',
-        target: '',
-        areas: new Set()
-    };
-
-    let scopeRect: DOMRect | null = null;
     
-    let x: {
-        ini: number;
-        off: number;
-        max: number;
-        min: number;
-    } | undefined;
-    let y: {
-        ini: number;
-        off: number;
-        max: number;
-        min: number;
-    } | undefined;
-
-    let duration: number = DEF_TRANSITION.dur;
-    let delay: number = DEF_TRANSITION.del;
-    let easing: string = DEF_TRANSITION.tf;
-    let scopemode: 'order-x' | 'order-y' | null;
-    const reorderRefs: {
-        prev: TReorderItem[];
-        next: TReorderItem[];
-    } = {
-        prev: [],
-        next: []
+    keys: Required<Keys>;
+    position: {
+        startX: number;
+        startY: number;
+        offsetX: number;
+        offsetY: number;
+        minX: number;
+        maxX: number;
+        minY: number;
+        maxY: number;
+        scopeRect: DOMRect;
+        itemRect: DOMRect;
+        /** Full outer width including margin and parent gap (for reorder offset) */
+        itemOuterWidth?: number;
+        /** Full outer height including margin and parent gap (for reorder offset) */
+        itemOuterHeight?: number;
     };
+    initCursor: string;
+    captured?: boolean;
 
-    const attrs: {
-        axis: string | null;
-        dist: number | null;
-        clone: boolean;
-    } = {
-        axis: null,
-        dist: null,
-        clone: false
-    };
+    // auto-scroll
+    scrollContainer?: HTMLElement | null;
+    scrollThreshold?: number;
+    scrollSpeed?: number;
+    lastScrollTop?: number;
+    lastScrollLeft?: number;
 
-    let initialStyle = DEF_INI;
-    let initCursor = AUTO;
+    /** Cached scrollHeight at drag start (avoids live growth during drag) */
+    initialScrollHeight?: number;
+    /** Cached scrollWidth at drag start (avoids live growth during drag) */
+    initialScrollWidth?: number;
 
-    const reset = (event: TouchEvent | MouseEvent) => {
-        removeState([refs.scope, refs.item, ...refs.areas.keys()]);
+    // continuous scroll loop (rAF-based)
+    scrollLoopId?: number;
+    /** Last known pointer X for the rAF scroll loop */
+    lastPointerX?: number;
+    /** Last known pointer Y for the rAF scroll loop */
+    lastPointerY?: number;
+    /** Calculated scroll delta X (set by checkScrollZone, consumed by scrollLoop) */
+    scrollDx?: number;
+    /** Calculated scroll delta Y (set by checkScrollZone, consumed by scrollLoop) */
+    scrollDy?: number;
 
-        if (refs.clone) refs.clone.remove();
-        refs.clone = null;
-        refs.item = null;
-        refs.target = null;
-        refs.scope = null;
-        refs.areas = new Set();
-        keys.item = '';
-        keys.target = '';
-        keys.scope = '';
-        keys.areas = new Set();
-        attrs.axis = null;
-        attrs.dist = null;
-        scopeRect = null;
-        x = undefined;
-        y = undefined;
-        reorderRefs.prev = [];
-        reorderRefs.next = [];
-        initialStyle = DEF_INI;
+    originalEvent: PointerEvent;
+}
 
-        const remove = document[REM_EL];
-        trigger.isActive = false;
-        if (event.type === TOUCH_END) {
-            remove(TOUCH_MOVE, onDrag);
-            remove(TOUCH_END, onDragEnd);
-        } else {
-            remove(MOUSE_MOVE, onDrag);
-            remove(MOUSE_UP, onDragEnd);
-        }
-    }
+/* ─────────────────────── Constants and utils ─────────────────────── */
 
-    /**
-     * Drag callback
-     * @param event
-     */
-    const onDrag = (event: TouchEvent | MouseEvent) => {
-        if (!refs.item || !x || !y) return;
-        event[PREV_DEF]?.();
-        event[STOP_PROP]();
-        let eventY: number;
-        let eventX: number;
-        if (event.type === TOUCH_MOVE) {
-            const touch = (event as TouchEvent).targetTouches[0];
-            eventY = touch.clientY;
-            eventX = touch.clientX;
-        } else {
-            eventY = (event as MouseEvent).clientY;
-            eventX = (event as MouseEvent).clientX;
-        }
-        event[PREV_DEF]();
-        if (x && y && attrs.dist && (Math.abs(x.ini - eventX) < attrs.dist) && (Math.abs(y.ini - eventY) < attrs.dist)) return;
-
-        if (!scopemode) {
-            const targetByXY = getTargetByXY(eventX, eventY);
-            const nextTarget = refs.areas.has(targetByXY as HTMLElement) ? targetByXY : null;
-            if (nextTarget !== refs.target) {
-                setPassive([refs.target]);
-                dispatch(refs.target, {
-                    type: EVENT_TYPE.DPL,
-                    refs,
-                    keys,
-                    event
-                });
-                if (nextTarget && refs.areas.has(nextTarget)) setActive([nextTarget]);
-                refs.target = nextTarget;
-                keys.target = refs.target?.getAttribute(NAME) || '';
-                dispatch(refs.target, {
-                    type: EVENT_TYPE.DPE,
-                    refs,
-                    keys,
-                    event
-                });
-            }
-        } else {
-            let targetIndex = refs.index;
-            if (attrs.axis === 'x') {
-                const offset = initialStyle.width + initialStyle.marginLeft + initialStyle.marginRight;
-                if (eventX > x.ini) {
-                    reorderRefs.next.forEach(({elem, rect}, ind) => {
-                        if (eventX > rect.left) {
-                            targetIndex = refs.index + 1 + ind;
-                            elem.style.translate = `-${offset}px 0px `;
-                        } else elem.style.translate = `0px`;
-                    });
-                    reorderRefs.prev.forEach(({elem}) => {
-                        elem.style.translate = `0px`;
-                    })
-                } else {
-                    reorderRefs.next.forEach(({elem}) => {
-                        elem.style.translate = `0px`;
-                    });
-                    reorderRefs.prev.forEach(({elem, rect}, ind) => {
-                        if (eventX < rect.right) {
-                            targetIndex = refs.index - (1 + ind);
-                            elem.style.translate = `${offset}px 0px`;
-                        } else elem.style.translate = `0px`;
-                    })
-                }
-            } else {
-                const offset = initialStyle.height + initialStyle.marginTop + initialStyle.marginBottom;
-                if (eventY > y.ini) {
-                    reorderRefs.next.forEach(({elem, rect}, ind) => {
-                        if (eventY > rect.top) {
-                            targetIndex = refs.index + 1 + ind;
-                            elem.style.translate = `0px -${offset}px`;
-                        } else elem.style.translate = `0px`;
-                    });
-                    reorderRefs.prev.forEach(({elem}) => {
-                        elem.style.translate = `0px`;
-                    })
-                } else {
-                    reorderRefs.next.forEach(({elem}) => {
-                        elem.style.translate = `0px`;
-                    });
-                    reorderRefs.prev.forEach(({elem, rect}, ind) => {
-                        if (eventY < rect.bottom) {
-                            targetIndex = refs.index - (1 + ind);
-                            elem.style.translate = `0px ${offset}px`;
-                        } else elem.style.translate = `0px`;
-                    })
-                }
-            }
-            refs.nextIndex = targetIndex;
-        }
-
-        let xval = 0;
-        let yval = 0;
-        if (attrs.axis !== 'x' && y && y.min !== y.max) yval = Math.max(y.min, Math.min(y.off + eventY - y.ini, y.max));
-        if (attrs.axis !== 'y' && x && x.min !== x.max) xval = Math.max(x.min, Math.min(x.off + eventX - x.ini, x.max));
-
-        if (scopeRect) {
-            if (scopeRect.left <= eventX && scopeRect?.right >= eventX && scopeRect.top <= eventY && scopeRect?.bottom >= eventY) setPassive([refs.scope]);
-            else setActive([refs.scope]);
-        }
-        const animated = (refs.clone || refs.item);
-        globalThis.requestAnimationFrame(() => {
-            animated.style.translate = space(xval + PX, yval + PX);
-        });
-        dispatch(refs.item, {
-            type: EVENT_TYPE.DG,
-            refs,
-            keys,
-            event
-        });
-    }
-
-    /**
-     * Drag end callback
-     * @param event
-     */
-    const onDragEnd = (event: MouseEvent | TouchEvent) => {
-        event[PREV_DEF]?.();
-        event[STOP_PROP]();
-        if (initCursor === AUTO) refs.scope?.style.removeProperty(CURSOR);
-        else refs.scope?.style.setProperty(CURSOR, initCursor);
-
-        if (scopemode && refs.item) {
-            const item = refs.item;
-            item.style.transition = '';
-            item.style.pointerEvents = '';
-            item.style.touchAction = '';
-            globalThis.requestAnimationFrame(() => {
-                item.style.translate = '';
-            });
-            const reorderIndex = refs.nextIndex;
-            if (refs.scope && typeof reorderIndex === 'number' && reorderIndex !== refs.index) {
-                if (reorderIndex < refs.index) refs.scope.children[reorderIndex].insertAdjacentElement('beforebegin', refs.item);
-                else refs.scope.children[reorderIndex].insertAdjacentElement('afterend', refs.item);
-            }
-            reorderRefs.prev.forEach(({elem}) => {
-                elem.style.translate = '';
-                elem.style.transition = '';
-            });
-            reorderRefs.next.forEach(({elem}) => {
-                elem.style.translate = '';
-                elem.style.transition = '';
-            });
-            dispatch(refs.scope, {
-                type: EVENT_TYPE.ORD,
-                refs,
-                keys,
-                event
-            });
-            dispatch(refs.item, {
-                type: EVENT_TYPE.DGE,
-                refs,
-                keys,
-                event
-            });
-            reset(event);
-            return;
-        }
-
-        if (refs.target) {
-            dispatch(refs.target, {
-                type: EVENT_TYPE.DP,
-                refs,
-                keys,
-                event
-            });
-            dispatch(refs.target, {
-                type: EVENT_TYPE.DPL,
-                refs,
-                keys,
-                event
-            });
-        }
-        dispatch(refs.item, {
-            type: EVENT_TYPE.DGE,
-            refs,
-            keys,
-            event
-        });
-        const item = (refs.clone || refs.item);
-        if (!item) return;
-        item.style.pointerEvents = '';
-        item.style.touchAction = '';
-        item.style.transition = '';
-        if (item.getAttribute('item-mode') !== 'keep') globalThis.requestAnimationFrame(() => {
-            item.style.translate = '';
-        });
-        const targetaction = refs.target?.getAttribute('target-mode')
-        if (targetaction && refs.item && !refs.target?.contains(refs.item)) {
-            if (targetaction === 'prepend') refs.target?.prepend(refs.item);
-            else if (targetaction === 'remove') refs.item.remove();
-            else refs.target?.append(refs.item);
-            dispatch(refs.target, {
-                type: EVENT_TYPE.TF,
-                refs,
-                keys,
-                event
-            });
-        }
-        reset(event);
-    };
-
-    /**
-     * Drag start handler
-     * @param event
-     */
-    const onDragStart = (event: MouseEvent | TouchEvent) => {
-        if (trigger.isActive || !event.target || !trigger.contains(event.target as Node)) return;
-        
-        // start position
-        let startX
-        let startY;
-        if (event.type === TOUCH_START) {
-            const touch = (event as TouchEvent).touches[0];
-            startX = touch.clientX;
-            startY = touch.clientY;
-        } else {
-            const eventBtn = (event as MouseEvent).button;
-            const mouseBtn = trigger.getAttribute(BTN);
-            if (mouseBtn && eventBtn !== +mouseBtn) return;
-            startX = (event as MouseEvent).clientX;
-            startY = (event as MouseEvent).clientY;
-        }
-        attrs.axis = resolveAttr('axis');
-        attrs.dist = Number(resolveAttr('dist'));
-        
-        refs.item = resolveItem();
-        if (!refs.item) return;
-        attrs.clone = refs.item.getAttribute('item-mode') === 'clone';
-        refs.scope = resolveScope();
-        duration = +(trigger.getAttribute(DUR) || refs.scope.getAttribute(SCOPE_DUR) || DEF_TRANSITION.dur);
-        delay = +(trigger.getAttribute(DEL) || refs.scope.getAttribute(SCOPE_DEL) || DEF_TRANSITION.del);
-        easing = trigger.getAttribute(TF) || refs.scope.getAttribute(SCOPE_TF) || DEF_TRANSITION.tf;
-        const transition = `translate ${duration}ms ${easing} ${delay}ms`;
-        const items = [...refs.scope.children] as HTMLElement[];
-        refs.index = items.indexOf(refs.item);
-        refs.nextIndex = refs.index;
-        scopemode = refs.scope ? (refs.scope.getAttribute('scope-mode') as 'order-x' | 'order-y') : null;
-        if (scopemode) {
-            attrs.axis = scopemode === 'order-x' ? 'x' : 'y';
-            reorderRefs.prev = items.slice(0, refs.index).toReversed().map((elem) => {
-                elem.style.transition = transition;
-                return {elem, rect: elem.getBoundingClientRect()};
-            });
-            reorderRefs.next = items.slice(refs.index + 1).map((elem) => {
-                elem.style.transition = transition;
-                return {elem, rect: elem.getBoundingClientRect()};
-            });
-        }
-        refs.areas = resolveAreas();
-        keys.item = refs.item?.getAttribute(ITEM) || '';
-        keys.scope = refs.scope?.getAttribute(SCOPE) || '';
-        keys.areas = new Set(refs.areas?.keys().map(area => area.getAttribute(TARGET) || ''));
-        
-        event[PREV_DEF]?.();
-        event[STOP_PROP]();
-        initCursor = getComputedStyle(refs.scope).cursor;
-        refs.scope.style.setProperty(CURSOR, GRABBING);
-        scopeRect = refs.scope[GET_RECT]();
-        const itemRect = refs.item[GET_RECT]();
-        const computedStyle = getComputedStyle(refs.item);
-        initialStyle = {
-            marginLeft: Number.parseInt(computedStyle.marginLeft),
-            marginRight: Number.parseInt(computedStyle.marginRight),
-            marginTop: Number.parseInt(computedStyle.marginTop),
-            marginBottom: Number.parseInt(computedStyle.marginBottom),
-            width: itemRect.width,
-            height: itemRect.height
-        };
-        const translate = getXY(refs.item);
-        const currentOffsetX = translate.x;
-        const currentOffsetY = translate.y;
-        if (attrs.clone && !scopemode) {
-            const clone = refs.item.cloneNode(true) as HTMLElement;
-            clone.style.position = 'fixed';
-            clone.style.top = itemRect.top + PX;
-            clone.style.left = itemRect.left + PX;
-            clone.style.height = (itemRect.bottom - itemRect.top) + PX;
-            clone.style.width = (itemRect.right - itemRect.left) + PX;
-            clone.style.margin = 0 + PX;
-            refs.item.parentElement?.appendChild(clone);
-            refs.clone = clone;
-        }
-
-        if (refs.clone) refs.clone.style.transition = transition;
-        else refs.item.style.transition = transition;
-
-        const minOffsetY = scopeRect.top - (itemRect.top - currentOffsetY);
-        const maxOffsetY = scopeRect.bottom - (itemRect.bottom - currentOffsetY);
-        const minOffsetX = scopeRect.left - (itemRect.left - currentOffsetX);
-        const maxOffsetX = scopeRect.right - (itemRect.right - currentOffsetX);
-        x = {
-            ini: startX,
-            off: currentOffsetX,
-            max: maxOffsetX,
-            min: minOffsetX
-        };
-        y = {
-            ini: startY,
-            off: currentOffsetY,
-            max: maxOffsetY,
-            min: minOffsetY
-        };
-        trigger.isActive = true;
-        setActive([refs.clone || refs.item]);
-        if (refs.clone) setCloned([refs.item]);
-        setPassive([refs.scope, ...refs.areas]);
-        const animated = (refs.clone || refs.item);
-        animated.style.pointerEvents = NONE + '';
-        animated.style.touchAction = NONE + '';
-        animated.style.transition = `translate ${duration}ms ${easing} ${delay}ms`;
-        const docListen = document[ADD_EL];
-        if (event.type === TOUCH_START) {
-            docListen(TOUCH_MOVE, onDrag, {[PASSIVE]: false});
-            docListen(TOUCH_END, onDragEnd);
-            docListen(TOUCH_CANCEL, onDragEnd);
-        } else {
-            docListen(MOUSE_MOVE, onDrag);
-            docListen(MOUSE_UP, onDragEnd);
-        }
-    };
-
-    // listen to trigger
-    const triggerListen = trigger[ADD_EL];
-    const event = resolveAttr('event');
-    if (event !== TOUCH) triggerListen(MOUSE_DOWN, onDragStart);
-    if (event !== MOUSE) triggerListen(TOUCH_START, onDragStart, {[PASSIVE]: false});
-    return () => {
-        const triggerRemove = trigger[REM_EL];
-        triggerRemove(MOUSE_DOWN, onDragStart);
-        triggerRemove(TOUCH_START, onDragStart);
-    };
+const UNSUBSCRIBE_SYMBOL = Symbol('effdnd-unsubscribe');
+const ATTR_LIST = [
+    'trigger', 'item', 'scope', 'target',
+    'state', 'transition', 'reorder', 'transfer',
+    'scroll', 'disabled'
+] as const;
+const EVENT_MAP: Record<EventType, string> = {
+    dragstart: 'effdragstart',
+    drag: 'effdrag',
+    dragend: 'effdragend',
+    dragenter: 'effdragenter',
+    drop: 'effdrop',
+    dragleave: 'effdragleave',
+    reorder: 'effreorder',
+    transfer: 'efftransfer',
 };
 
-export type TUseDnD = () => {
-    /**
-     * Observe DnD events
-     * @param callback - event handler
-     * @param element - HTML element
-     */
-    observe: (callback: TDnDCallback, element?: HTMLElement) => () => void;
-    /**
-     * Unobserve DnD events
-     * @param callback - event handler
-     * @param element - HTML element
-     */
-    unobserve: (callback: TDnDCallback, element?: HTMLElement) => void;
-};
+const { ATTR, SELECTOR } = ATTR_LIST.reduce((acc, key) => {
+    const attr = `data-dnd-${key}`;
+    const ukey = key.toUpperCase() as Uppercase<typeof key>;
+    acc.ATTR[ukey] = attr;
+    acc.SELECTOR[ukey] = `[${attr}]`;
+    return acc;
+}, {ATTR: {}, SELECTOR: {}} as {
+    ATTR: Record<Uppercase<typeof ATTR_LIST[number]>, string>;
+    SELECTOR: Record<Uppercase<typeof ATTR_LIST[number]>, string>;
+});
+const DEF_TRANSITION = '100ms linear 0ms';
+const DIVIDER = ':';
+const stringify = (obj: object) => Object.entries(obj).map(([k, v]) => k + DIVIDER + v + ';').join('');
+const parse = (attr: string) => attr ? attr.split(';').reduce((acc, entry) => {
+    const [key, val] = entry.split(DIVIDER);
+    if (key && val) acc[key] = val;
+    return acc;
+}, {} as Record<string, string>) : {};
+const formAttrObj = (attr: string, value: string | number) => {
+    return Object.defineProperties({}, {
+        [attr]: {
+            value,
+            enumerable: true
+        },
+        [Symbol.toPrimitive]: {
+            value: () => value,
+        }
+    });
+}
+const parseTranslate = (translate: string): { x: number; y: number } => {
+    const parts = translate.split(' ').map(s => Number.parseInt(s) || 0);
+    return { x: parts[0] || 0, y: parts[1] || 0 };
+}
+
+/* ─────────────────────── DnDManager class ─────────────────────── */
 
 /**
- * Define drag and drop provider custom element
+ * Main DnD class. Manages MutationObserver, trigger listeners, and drag sessions.
  */
-export const useDnD: TUseDnD = () => {
-    const custom = globalThis.customElements;
-    const doc = globalThis.document;
-    if (custom && !custom?.get(TRIGGER_TAG)) {
+class DnDManager {
+    static root: Element | undefined;
+    static observer: MutationObserver | undefined;
+    static events = EVENT_MAP;
 
-        custom.define(TRIGGER_TAG, class Trigger extends HTMLElement  {
-            isActive: boolean = false;
+    /* ── Actors helpers ── */
 
-            get dndItem(): HTMLElement {
-                const itemName = this[GET_ATTR](ITEM);
-                if (itemName === '#') return this;
-                return this.closest(ACTOR_TAG + attrExp(ITEM, itemName || '')) || this;
+    /**
+     * Get the item element for a given trigger.
+     *
+     * - If trigger has `data-dnd-trigger="item:name"` → finds closest `[data-dnd-item~="name"]`
+     * - Else finds closest `[data-dnd-item]`
+     */
+    static getItem(trigger: HTMLElement): HTMLElement | null {
+        const triggerAttr = trigger.getAttribute(ATTR.TRIGGER);
+        const {item} = parse(triggerAttr || '') as TriggerParams;
+        if (item) return trigger.closest(`[${ATTR.ITEM}="${item}"]`) as HTMLElement;
+        return trigger.closest(SELECTOR.ITEM) as HTMLElement;
+    }
+
+    /**
+     * Get item siblings within the same parent container.
+     * Only elements with `data-dnd-item` attribute are counted.
+     */
+    static getItemSiblings(item: HTMLElement): HTMLElement[] {
+        const parent = item.parentElement;
+        if (!parent) return [item];
+        // Exclude the visually dragged clone: since the clone lives inside the
+        // item's parent too (to keep cascaded styles), it would otherwise count
+        // as a sibling and corrupt reorder math. The clone is the element with
+        // data-dnd-state="active".
+        return Array.from(parent.children).filter(
+            child => child.matches(SELECTOR.ITEM) && child.getAttribute(ATTR.STATE) !== 'active'
+        ) as HTMLElement[];
+    }
+
+    /**
+     * Get the closest reorder-zone container for an item (independent of scope).
+     * Returns `null` if the item is not inside any reorder zone.
+     */
+    static getReorderContainer(item: HTMLElement): HTMLElement | null {
+        return item.closest(SELECTOR.REORDER) as HTMLElement | null;
+    }
+
+    /**
+     * Get the scope element for a given trigger.
+     *
+     * - If trigger has `data-dnd-trigger="scope:name"` → finds closest `[data-dnd-scope~="name"]`
+     * - If trigger has no `scope:name` → finds closest `[data-dnd-scope]`
+     * - Falls back to DnD.root
+     */
+    static getScope(trigger: HTMLElement): HTMLElement {
+        const triggerAttr = trigger.getAttribute(ATTR.TRIGGER);
+        const { scope } = parse(triggerAttr || '') as TriggerParams;
+        // scope:* — wildcard, отключает scope-ограничение, возвращает root
+        if (scope === '*') {
+            return DnDManager.root ? DnDManager.root as HTMLElement : trigger;
+        }
+        return trigger.closest(
+            scope
+                ? `[${ATTR.SCOPE}="${scope}"]`
+                : SELECTOR.SCOPE
+        ) as HTMLElement || (DnDManager.root ? DnDManager.root as HTMLElement : trigger);
+    }
+
+    /**
+     * Get target elements for a given trigger within its scope.
+     * 
+     *  - If trigger has `data-dnd-target="target:name"` → finds closest `[data-dnd-target^="name"]`
+     *  - Else finds all `[data-dnd-target]` inside the scope
+     */
+    static getTargets(trigger: HTMLElement): HTMLElement[] {
+        const scope = DnDManager.getScope(trigger) as HTMLElement;
+        // Таргеты ищутся всегда, независимо от reorder-зон
+        const triggerAttr = trigger.getAttribute(ATTR.TRIGGER);
+        const { target } = parse(triggerAttr || '') as TriggerParams;
+        const selector = target
+            ? `[${ATTR.TARGET}^="${target}"]`
+            : SELECTOR.TARGET;
+        const targetElements = scope.querySelectorAll<HTMLElement>(selector);
+        const filtered = Array.from(targetElements).filter(el => !el.contains(trigger));
+        return filtered;
+    }
+
+    // actions
+
+    /**
+     * Reset translate effects on an `data-dnd-item`
+     */
+    static reset(element: HTMLElement): void {
+        const itemAttr = element.getAttribute(ATTR.ITEM);
+        if (!itemAttr) return;
+        element.style.translate = '';
+    }
+
+    /**
+     * Move a `data-dnd-item` element by position delta
+     */
+    static moveBy(element: HTMLElement, delta: {
+        x?: number;
+        y?: number;
+    }): void {
+        const itemAttr = element.getAttribute(ATTR.ITEM);
+        if (!itemAttr) return;
+        const current = parseTranslate(element.style.translate);
+        const next = {
+            x: current.x + (delta.x || 0),
+            y: current.y + (delta.y || 0)
+        };
+        element.style.translate = `${next.x}px ${next.y}px`;
+    }
+
+    /**
+     * Move a `data-dnd-item` element to position
+     */
+    static moveTo(element: HTMLElement, translate: {
+        x?: number;
+        y?: number;
+    }): void {
+        const itemAttr = element.getAttribute(ATTR.ITEM);
+        if (!itemAttr) return;
+        element.style.translate = `${translate.x || 0}px ${translate.y || 0}px`;
+    }
+
+    // init
+
+    static init(): void {
+        if (DnDManager.observer) return;
+        DnDManager.root = globalThis.document?.body;
+        if (!DnDManager.root) return;
+
+        // Triggers are typed as `any` because the UNSUBSCRIBE_SYMBOL index
+        // signature lives only on the trigger elements, not on HTMLElement.
+        const handleTrigger = (trigger: any) => {
+            trigger.addEventListener('pointerdown', DnDManager.handlePointerDown)
+            trigger[UNSUBSCRIBE_SYMBOL] = () => trigger.removeEventListener('pointerdown', DnDManager.handlePointerDown)
+        };
+        const cleanupTrigger = (trigger: any) => {
+            trigger[UNSUBSCRIBE_SYMBOL]?.();
+        };
+        const processNodes = (nodes: NodeList, fn: (el: any) => void) => {
+            for (const node of nodes) {
+                if (node.nodeType !== Node.ELEMENT_NODE) continue;
+                const el = node as Element;
+                if (el.matches(SELECTOR.TRIGGER)) fn(el);
+                el.querySelectorAll(SELECTOR.TRIGGER).forEach(fn);
             }
+        };
 
-            get dndX(): number {
-                return getXY(this.dndItem).x;
+        DnDManager.root.querySelectorAll(SELECTOR.TRIGGER).forEach(handleTrigger);
+        const observerCallback: MutationCallback = (mutationList) => {
+            for (const mutation of mutationList) {
+                processNodes(mutation.addedNodes, handleTrigger);
+                processNodes(mutation.removedNodes, cleanupTrigger);
             }
+        };
+        DnDManager.observer = new MutationObserver(observerCallback);
+        if (document.readyState !== 'loading') DnDManager.observe();
+        else document.addEventListener('DOMContentLoaded', DnDManager.observe);
+    }
 
-            get dndY(): number {
-                return getXY(this.dndItem).y;
-            }
-
-            get dndScope(): HTMLElement {
-                const scopeName = this[GET_ATTR](SCOPE);
-                if (scopeName === '#') return document.body;
-                return this.closest(ACTOR_TAG + attrExp(SCOPE, scopeName || '')) || document.body;
-            }
-
-            get dndTargets(): Set<HTMLElement> {
-                if (this.dndScope.getAttribute('scope-mode') !== null) return new Set();
-                const targetName = this[GET_ATTR](TARGET);
-                return new Set([
-                    ...this.dndScope.querySelectorAll<HTMLElement>(ACTOR_TAG + (targetName ? `[${TARGET}^="${targetName}"]` : square(TARGET)))
-                ].filter((elem) => !elem.contains(this)));
-            }
-
-            /**
-             * Reset translate effects
-             */
-            resetDnD() {
-                if (this.dndItem) this.dndItem.style.translate = '';
-            }
-
-            disconnectedCallback: () => void;
-
-            connectedCallback() {
-                defineShadowRoot(this, TRIGGER_CSS);
-                const subscribe = getSubscribe();
-                const unsubscribe = subscribe(this);
-                this.disconnectedCallback = () => unsubscribe();
-            }
-        });
-        /**
-         * Actor
-         */
-        custom.define(ACTOR_TAG, class Item extends HTMLElement {
-            connectedCallback() {
-                defineShadowRoot(this, ACTOR_CSS);
-            }
+    /**
+     * Start observing
+     */
+    static observe(): void {
+        if (!DnDManager.observer || !DnDManager.root) return;
+        DnDManager.observer.observe(DnDManager.root, {
+            childList: true,
+            subtree: true
         });
     }
-    return {
-        observe: (callback: TDnDCallback, element: HTMLElement = doc?.body) => {
-            element && observe(element, callback);
-            return () => element && unobserve(element, callback);
-        },
-        unobserve: (callback: TDnDCallback, element: HTMLElement = doc?.body) => unobserve(element, callback)
-    };
-};
+
+    /**
+     * Stop observing
+     */
+    static unobserve(): void {
+        if (DnDManager.observer) DnDManager.observer.disconnect();
+    }
+
+    /**
+     * Attach global pointer listeners to the root (capture phase).
+     * These cover move/up/cancel for the whole drag session.
+     */
+    static addGlobalListeners(root: Element): void {
+        root.addEventListener('pointermove', DnDManager.handlePointerMove as EventListener, { capture: true });
+        root.addEventListener('pointerup', DnDManager.handlePointerUp as EventListener, { capture: true });
+        root.addEventListener('pointercancel', DnDManager.handlePointerUp as EventListener, { capture: true });
+    }
+
+    /**
+     * Detach the global pointer listeners from the root (capture phase).
+     */
+    static removeGlobalListeners(root: Element): void {
+        root.removeEventListener('pointermove', DnDManager.handlePointerMove as EventListener, { capture: true });
+        root.removeEventListener('pointerup', DnDManager.handlePointerUp as EventListener, { capture: true });
+        root.removeEventListener('pointercancel', DnDManager.handlePointerUp as EventListener, { capture: true });
+    }
+
+    /**
+     * Full teardown: disconnects observer, removes all trigger listeners,
+     * clears global pointer listeners, and resets the manager so init()
+     * can be called again (e.g., SPA mount/unmount cycle).
+     */
+    static destroy(): void {
+        DnDManager.unobserve();
+        if (DnDManager.root) {
+            DnDManager.root.querySelectorAll(SELECTOR.TRIGGER).forEach((el: any) => {
+                el[UNSUBSCRIBE_SYMBOL]?.();
+            });
+            DnDManager.removeGlobalListeners(DnDManager.root);
+        }
+        DnDManager.root = undefined;
+        DnDManager.observer = undefined;
+        DnDManager.session = null;
+    }
+
+    // drag and drop session
+
+    /** Current active drag session (only one at a time) */
+    static session: DragSession | null = null;
+
+    // pointer events handlers
+
+    /**
+     * `pointerdown` handler. Creates a DragSession and sets up global
+     * `pointermove` / `pointerup` listeners on `DnD.root`
+     */
+    static handlePointerDown(event: PointerEvent): void {
+        // Prevent re-entry while another drag is active
+        if (DnDManager.session) return;
+        const trigger: HTMLElement = event.currentTarget as HTMLElement;
+
+        // Mouse button filter
+        if (event.button !== 0) return;
+
+        // Disabled check
+        if (trigger.hasAttribute(ATTR.DISABLED)) return;
+
+        // Ensure the event originated from within the trigger element
+        if (!event.target || !trigger.contains(event.target as Node)) return;
+
+        event.preventDefault();
+
+        // Resolve roles
+        const scope = DnDManager.getScope(trigger) as HTMLElement;
+        let item = DnDManager.getItem(trigger) as HTMLElement | null;
+        if (!item) return;
+        const passiveTargets = DnDManager.getTargets(trigger);
+
+        const triggerParams = parse(trigger.getAttribute(ATTR.TRIGGER) as string) as TriggerParams;
+
+        // reorder zone — find closest [data-dnd-reorder] from the item (independent of scope)
+        const reorderContainer = DnDManager.getReorderContainer(item);
+        const reorderAxis = reorderContainer?.getAttribute(ATTR.REORDER) as ReorderAxis | null;
+
+        // triggering params
+        const dist = triggerParams.dist ? Number(triggerParams.dist) : 0;
+        // Axis priority: an explicit `axis:x|axis:y` on the trigger wins over
+        // the reorder container's own axis. Falling back to the reorder zone
+        // keeps list sorting working when the trigger carries no axis param.
+        const triggerAxis = (triggerParams.axis === 'x' || triggerParams.axis === 'y')
+            ? triggerParams.axis
+            : undefined;
+        const axis = (triggerAxis || reorderAxis) as DragSession['axis'];
+
+        const itemRect = item.getBoundingClientRect();
+        const scopeRect = scope.getBoundingClientRect();
+
+        // Compute margin-aware outer dimensions for reorder offset
+        const itemStyle = getComputedStyle(item);
+        const parentEl = item.parentElement;
+        const parentStyle = parentEl ? getComputedStyle(parentEl) : null;
+        const marginTop = parseFloat(itemStyle.marginTop) || 0;
+        const marginBottom = parseFloat(itemStyle.marginBottom) || 0;
+        const marginLeft = parseFloat(itemStyle.marginLeft) || 0;
+        const marginRight = parseFloat(itemStyle.marginRight) || 0;
+        const rowGap = parentStyle ? (parseFloat(parentStyle.rowGap) || parseFloat(parentStyle.gap) || 0) : 0;
+        const columnGap = parentStyle ? (parseFloat(parentStyle.columnGap) || parseFloat(parentStyle.gap) || 0) : 0;
+        const itemOuterWidth = itemRect.width + marginLeft + marginRight + columnGap;
+        const itemOuterHeight = itemRect.height + marginTop + marginBottom + rowGap;
+        // transition params
+        const transition = trigger.getAttribute(ATTR.TRANSITION) || scope.getAttribute(ATTR.TRANSITION) || DEF_TRANSITION;
+
+        // Key descriptors
+        const keys: Required<Keys> = {
+            item: item.getAttribute(ATTR.ITEM) || '',
+            scope: scope.getAttribute(ATTR.SCOPE) || '',
+            target: ''
+        };
+
+        // Offset computation (respects existing translate)
+        const existingTranslate = parseTranslate(item.style.translate);
+        const currentOffsetX = existingTranslate.x;
+        const currentOffsetY = existingTranslate.y;
+
+        const minX = scopeRect.left - (itemRect.left - currentOffsetX);
+        const maxX = scopeRect.right - (itemRect.right - currentOffsetX);
+        const minY = scopeRect.top - (itemRect.top - currentOffsetY);
+        const maxY = scopeRect.bottom - (itemRect.bottom - currentOffsetY);
+
+        const initCursor = getComputedStyle(scope).cursor;
+
+        let passiveItem: HTMLElement | null = null;
+        // reorder preparation
+        let order: {
+            prev: { elem: HTMLElement; rect: DOMRect }[];
+            next: { elem: HTMLElement; rect: DOMRect }[];
+            currentIndex: number;
+            nextIndex: number;
+        } | undefined = undefined;
+        if (reorderContainer) {
+            const children = DnDManager.getItemSiblings(item);
+            const currentIndex = children.indexOf(item);
+            order = {
+                currentIndex,
+                nextIndex: currentIndex,
+                prev: children.slice(0, currentIndex).toReversed().map(elem => {
+                    elem.style.transition = transition;
+                    return { elem, rect: elem.getBoundingClientRect() };
+                }),
+                next: children.slice(currentIndex + 1).map(elem => {
+                    elem.style.transition = transition;
+                    return { elem, rect: elem.getBoundingClientRect() };
+                })
+            };
+        }
+        
+        // Always create a clone of the item for the drag visual.
+        // It is inserted into the item's own parent (not document.body) so that
+        // cascaded / inherited styles (selectors like `ul > li`, `.zone .card`,
+        // inherited properties) still apply to the clone. `position:fixed`
+        // keeps it visually detached from the flow, exactly like before, and
+        // `top/left` (viewport px) anchor it to the item's original position.
+        // NOTE: an ancestor with `transform`/`filter`/`perspective` turns
+        // `fixed` into `absolute`, which would offset these coordinates — see
+        // DOCS.md for the workaround (avoid transformed ancestors, or inline
+        // the appearance styles).
+        passiveItem = item;
+        item = passiveItem.cloneNode(true) as HTMLElement;
+        item.style.position = 'fixed';
+        item.style.top = itemRect.top + 'px';
+        item.style.left = itemRect.left + 'px';
+        item.style.height = itemRect.height + 'px';
+        item.style.width = itemRect.width + 'px';
+        item.style.margin = '0px';
+        item.style.pointerEvents = 'none';
+        item.style.zIndex = '9999';
+        item.style.transition = transition;
+        (passiveItem.parentElement || document.body).appendChild(item);
+
+        // Hide original from pointer-events so elementFromPoint works
+        passiveItem.style.pointerEvents = 'none';
+        passiveItem.style.touchAction = 'none';
+
+        // Auto-scroll setup — find closest [data-dnd-scroll] ancestor
+        let scrollContainer: HTMLElement | null | undefined;
+        let scrollThreshold: number | undefined;
+        let scrollSpeed: number | undefined;
+        let initialScrollHeight: number | undefined;
+        let initialScrollWidth: number | undefined;
+        const scrollEl = trigger.closest<HTMLElement>(SELECTOR.SCROLL);
+        if (scrollEl) {
+            const val = scrollEl.getAttribute(ATTR.SCROLL);
+            if (val) {
+                const parsed = parse(val);
+                scrollThreshold = parsed.threshold ? Number(parsed.threshold) || 30 : 30;
+                scrollSpeed = parsed.speed ? Number(parsed.speed) || 10 : 10;
+            } else {
+                scrollThreshold = 30;
+            }
+            scrollContainer = scrollEl;
+            initialScrollHeight = scrollEl.scrollHeight;
+            initialScrollWidth = scrollEl.scrollWidth;
+        }
+
+        DnDManager.session = {
+            trigger,
+            activeItem: item,
+            passiveItem,
+            scope,
+            activeTarget: null,
+            passiveTargets,
+            reorderContainer,
+            
+            keys,
+            position: {
+                // start
+                startX: event.clientX, startY: event.clientY,
+                // offset
+                offsetX: currentOffsetX, offsetY: currentOffsetY,
+                // limits
+                minX, maxX, minY, maxY,
+                // rect
+                scopeRect, itemRect,
+                // margin-aware outer dimensions (for reorder offset)
+                itemOuterWidth,
+                itemOuterHeight,
+            },
+            
+            // params
+            dist, axis, transition,
+            triggerAxis,
+            reorderAxis: reorderAxis as 'x' | 'y' | undefined,
+            order, initCursor,
+            // auto-scroll
+            scrollContainer,
+            scrollThreshold,
+            scrollSpeed,
+            initialScrollHeight,
+            initialScrollWidth,
+            // continuous scroll loop
+            scrollLoopId: 0,
+            lastPointerX: event.clientX,
+            lastPointerY: event.clientY,
+            originalEvent: event
+        };
+
+        // apply visual styles
+        // - scope
+        scope.style.cursor = 'grabbing';
+        // - item
+        item.style.pointerEvents = 'none';
+        item.style.touchAction = 'none';
+        item.style.transition = transition;
+        // - original (passiveItem is always set — unconditional body clone)
+        passiveItem.style.pointerEvents = 'none';
+
+        // set state
+        // - item (body clone)
+        DnDManager.setElementState(item, 'active');
+        // - scope
+        DnDManager.setElementState(scope, 'passive');
+        // - targets
+        for (const target of passiveTargets) {
+            DnDManager.setElementState(target, 'passive');
+        }
+        // - original
+        DnDManager.setElementState(passiveItem, 'passive');
+
+        // dispatch custom event on original element
+        DnDManager.dispatch(passiveItem, 'dragstart', event);
+
+        // Global move/up listeners
+        DnDManager.addGlobalListeners(DnDManager.root!);
+
+    }
+
+    /**
+     * `pointermove` handler. Updates item position, reorder offsets,
+     * and target hover state.
+     */
+    static handlePointerMove = (event: PointerEvent): void => {
+        const session = DnDManager.session;
+        if (!session) return;
+
+        event.preventDefault();
+
+        const { position } = session;
+
+        // Distance threshold
+        if (session.dist) {
+            const dx = Math.abs(position.startX - event.clientX);
+            const dy = Math.abs(position.startY - event.clientY);
+            if (dx < session.dist && dy < session.dist) return;
+        }
+
+        // Capture pointer after drag begins (prevents event loss when leaving window)
+        // Protected by try-catch: synthetic test events lack an active pointer session
+        if (!session.captured) {
+            session.captured = true;
+            try { session.trigger.setPointerCapture(event.pointerId); } catch { /* noop */ }
+        }
+
+        // Store pointer position for the continuous rAF scroll loop
+        session.lastPointerX = event.clientX;
+        session.lastPointerY = event.clientY;
+
+        // ---- Move the item within scope bounds ----
+        const item = session.activeItem;
+        const { x: xval, y: yval } = DnDManager.computeTranslate(session, event.clientX, event.clientY);
+
+        // ---- Reorder / Target detection (always, even during autoscroll) ----
+        DnDManager.updatePointerState(event.clientX, event.clientY, event);
+
+        if (!session.scrollLoopId) {
+            // No scroll loop running → apply translate here. Wrapped in rAF to
+            // batch with the next paint (avoids micro-frames from sync style
+            // reads/writes). When scrollLoop IS active, it handles translate
+            // every rAF frame — two competing writes would cause flicker.
+            requestAnimationFrame(() => {
+                item.style.translate = `${xval}px ${yval}px`;
+            });
+        }
+
+        // Start scrollLoop on-demand when pointer enters scroll threshold zone
+        DnDManager.checkScrollZone(event.clientX, event.clientY);
+
+        // Scope boundary visual state
+        const sr = position.scopeRect;
+        const inside = sr.left <= event.clientX && sr.right >= event.clientX
+            && sr.top <= event.clientY && sr.bottom >= event.clientY;
+        DnDManager.setElementState(session.scope, inside ? 'passive' : 'active');
+        DnDManager.dispatch(session.passiveItem, 'drag', event);
+    }
+
+    /**
+     * `pointerup` / `pointercancel` handler. Finalises the drag:
+     * executes reorder or transfer, dispatches final events, and
+     * clears the session.
+     */
+    static handlePointerUp = (event: PointerEvent): void => {
+        const session = DnDManager.session;
+        if (!session) return;
+
+        event.preventDefault();
+
+        try {
+            const { activeItem, passiveItem, scope, activeTarget, order } = session;
+            // The original DOM element (body clone is the visual, original is the semantic)
+            const domItem = passiveItem || activeItem;
+
+            // Reset original element styles and reorder siblings upfront
+            if (domItem) {
+                domItem.style.transition = '';
+                domItem.style.pointerEvents = '';
+                domItem.style.touchAction = '';
+                requestAnimationFrame(() => { domItem.style.translate = ''; });
+            }
+            if (order) {
+                for (const { elem } of order.prev) { elem.style.translate = ''; elem.style.transition = ''; }
+                for (const { elem } of order.next) { elem.style.translate = ''; elem.style.transition = ''; }
+            }
+            // Restore scope cursor
+            scope.style.cursor = session.initCursor === 'auto' ? '' : session.initCursor;
+
+            // Transfer resolves before reorder: a hovered transfer receiver
+            // (e.g. delete/remove button inside a reorder zone) must win
+            if (activeTarget && domItem) {
+                const transferAction = session.transferAction;
+                if (transferAction === 'prepend') activeTarget.prepend(domItem);
+                else if (transferAction === 'remove') domItem.remove();
+                else if (transferAction) activeTarget.append(domItem);
+
+                DnDManager.dispatch(activeTarget, 'drop', event);
+                DnDManager.dispatch(activeTarget, 'dragleave', event);
+                DnDManager.dispatch(activeTarget, 'transfer', event);
+                DnDManager.dispatch(domItem, 'dragend', event);
+                DnDManager.clearSession();
+                return;
+            }
+
+            // Otherwise — reorder within the reorder zone
+            if (order && domItem) {
+                if (scope && order.nextIndex !== order.currentIndex) {
+                    const siblings = DnDManager.getItemSiblings(domItem);
+                    const ref = siblings[order.nextIndex];
+                    if (ref) {
+                        ref.insertAdjacentElement(order.nextIndex < order.currentIndex ? 'beforebegin' : 'afterend', domItem);
+                    }
+                }
+
+                DnDManager.dispatch(scope, 'reorder', event);
+                DnDManager.dispatch(domItem, 'dragend', event);
+                DnDManager.clearSession();
+                return;
+            }
+
+            DnDManager.dispatch(domItem, 'dragend', event);
+            DnDManager.clearSession();
+        } finally {
+            // Удаляем глобальные слушатели в любом случае — даже если был эксепшн
+            if (DnDManager.root) DnDManager.removeGlobalListeners(DnDManager.root);
+        }
+    }
+
+    static clearSession(): void {
+        if (!DnDManager.session) return;
+        const session = DnDManager.session;
+        const { activeItem, passiveItem, scope, passiveTargets } = session;
+
+        // Stop auto-scroll loop
+        if (session.scrollLoopId) {
+            cancelAnimationFrame(session.scrollLoopId);
+            session.scrollLoopId = 0;
+        }
+
+        DnDManager.removeElementState(scope);
+        DnDManager.removeElementState(activeItem);
+        for (const target of passiveTargets) DnDManager.removeElementState(target);
+
+        // Restore original element (passiveItem is always set — unconditional body clone)
+        if (passiveItem) {
+            DnDManager.removeElementState(passiveItem);
+            passiveItem.style.pointerEvents = '';
+            passiveItem.style.touchAction = '';
+            passiveItem.style.transition = '';
+        }
+
+        // Always remove the body-level visual clone
+        activeItem.remove();
+
+        DnDManager.session = null;
+    }
+
+    /**
+     * Update reorder offsets (data-dnd-reorder="x" | "y") and
+     * transfer target detection based on the current pointer position.
+     *
+     * Extracted from `handlePointerMove` so it can also be called from
+     * `scrollLoop` after a scroll delta is applied, keeping reorder
+     * offsets and hover targets in sync during auto-scroll.
+     *
+     * @param clientX Pointer X coordinate (viewport-relative)
+     * @param clientY Pointer Y coordinate (viewport-relative)
+     * @param originalEvent Optional original PointerEvent used for
+     *        dragleave/dragenter dispatch. When omitted (e.g. from
+     *        scrollLoop), `session.originalEvent` is used as fallback.
+     */
+    static updatePointerState(clientX: number, clientY: number, originalEvent?: PointerEvent): void {
+        const session = DnDManager.session;
+        if (!session) return;
+
+        const { position } = session;
+        const ev = originalEvent ?? session.originalEvent;
+
+        // ---- Reorder zone (data-dnd-reorder="x" | "y") ----
+        // Reorder permutes the zone's children only while the pointer is
+        // inside the zone. Inside the zone we do NOT search for targets or
+        // transfer receivers (they may still exist in the scope). Once the
+        // pointer leaves the zone, offsets are reset and target detection
+        // resumes.
+        const order = session.order;
+        const inZone = !!session.reorderContainer && (() => {
+            const r = session.reorderContainer!.getBoundingClientRect();
+            return clientX >= r.left && clientX <= r.right
+                && clientY >= r.top && clientY <= r.bottom;
+        })();
+
+        if (order && inZone) {
+            // In-zone permutation always follows the reorder zone's own axis
+            // (not a trigger-level axis, which may differ on purpose).
+            const isX = (session.reorderAxis ?? session.axis) === 'x';
+            const offset = isX
+                ? (position.itemOuterWidth ?? position.itemRect.width)
+                : (position.itemOuterHeight ?? position.itemRect.height);
+            const eventPos = isX ? clientX : clientY;
+            const startPos = isX ? position.startX : position.startY;
+
+            let targetIndex = order.currentIndex;
+
+            if (eventPos > startPos) {
+                // Moving right/down
+                order.next.forEach(({ elem }, ind) => {
+                    const r = elem.getBoundingClientRect();
+                    const boundary = isX ? r.left : r.top;
+                    elem.style.translate = eventPos > boundary
+                        ? (isX ? `-${offset}px 0px` : `0px -${offset}px`)
+                        : '0px';
+                    if (eventPos > boundary) targetIndex = order.currentIndex + 1 + ind;
+                });
+                order.prev.forEach(({ elem }) => { elem.style.translate = '0px'; });
+            } else {
+                // Moving left/up
+                order.next.forEach(({ elem }) => { elem.style.translate = '0px'; });
+                order.prev.forEach(({ elem }, ind) => {
+                    const r = elem.getBoundingClientRect();
+                    const boundary = isX ? r.right : r.bottom;
+                    elem.style.translate = eventPos < boundary
+                        ? (isX ? `${offset}px 0px` : `0px ${offset}px`)
+                        : '0px';
+                    if (eventPos < boundary) targetIndex = order.currentIndex - (1 + ind);
+                });
+            }
+
+            order.nextIndex = targetIndex;
+        } else {
+            // Pointer left the reorder zone (or there is none) — reset offsets
+            if (order) {
+                for (const { elem } of order.prev) { elem.style.translate = ''; }
+                for (const { elem } of order.next) { elem.style.translate = ''; }
+                order.nextIndex = order.currentIndex;
+            }
+
+            // Transfer detection (outside the reorder zone)
+            const targetByXY = document.elementFromPoint(clientX, clientY)
+                ?.closest<HTMLElement>(SELECTOR.TARGET) || null;
+            const nextTarget = targetByXY && session.passiveTargets.includes(targetByXY) ? targetByXY : null;
+
+            if (nextTarget !== session.activeTarget) {
+                // Leave previous
+                if (session.activeTarget) {
+                    DnDManager.setElementState(session.activeTarget, 'passive');
+                    DnDManager.dispatch(session.activeTarget, 'dragleave', ev);
+                }
+                // Enter new
+                session.activeTarget = nextTarget;
+                session.transferAction = nextTarget?.getAttribute(ATTR.TRANSFER) || '';
+                session.keys.target = nextTarget?.getAttribute(ATTR.TARGET) || '';
+                if (nextTarget) {
+                    DnDManager.setElementState(nextTarget, 'active');
+                    DnDManager.dispatch(nextTarget, 'dragenter', ev);
+                }
+            }
+        }
+    }
+
+    /**
+     * Check whether the pointer is within the scroll threshold zone of
+     * the scroll container. Used to start/stop `scrollLoop` on demand.
+     */
+    static checkScrollZone(clientX: number, clientY: number): void {
+        const session = DnDManager.session;
+        if (!session?.scrollContainer || !session.scrollThreshold) return;
+
+        const { scrollContainer, scrollThreshold, scrollSpeed = 10, initialScrollHeight, initialScrollWidth } = session;
+        const rect = scrollContainer.getBoundingClientRect();
+        const {
+            scrollTop, scrollLeft,
+            clientHeight, clientWidth,
+        } = scrollContainer;
+
+        const canScrollUp = scrollTop > 0;
+        const canScrollDown = scrollTop + clientHeight < (initialScrollHeight ?? scrollContainer.scrollHeight);
+        const canScrollLeft = scrollLeft > 0;
+        const canScrollRight = scrollLeft + clientWidth < (initialScrollWidth ?? scrollContainer.scrollWidth);
+
+        let dy = 0;
+        let dx = 0;
+        // scroll up
+        if (clientY - rect.top < scrollThreshold && clientY < rect.top && canScrollUp) {
+            dy = -scrollSpeed * (1 - (clientY - rect.top) / scrollThreshold);
+        // scroll down
+        } else if (rect.bottom - clientY < scrollThreshold && clientY > rect.bottom && canScrollDown) {
+            dy = scrollSpeed * (1 - (rect.bottom - clientY) / scrollThreshold);
+        }
+
+        // scroll left
+        if (clientX - rect.left < scrollThreshold && clientX > rect.left && canScrollLeft) {
+            dx = -scrollSpeed * (1 - (clientX - rect.left) / scrollThreshold);
+        // scroll right
+        } else if (rect.right - clientX < scrollThreshold && clientX < rect.right && canScrollRight) {
+            dx = scrollSpeed * (1 - (rect.right - clientX) / scrollThreshold);
+        }
+
+        if (session.scrollLoopId) {
+            cancelAnimationFrame(session.scrollLoopId);
+            session.scrollLoopId = 0;
+        }
+
+        if (dx || dy) {
+            session.scrollDx = dx;
+            session.scrollDy = dy;
+            session.scrollLoopId = requestAnimationFrame(DnDManager.scrollLoop);
+        }
+    }
+
+    /**
+     * Continuous auto-scroll loop, runs on requestAnimationFrame (~60fps)
+     */
+    static scrollLoop(): void {
+        const session = DnDManager.session;
+        if (!session || !session.scrollContainer) return;
+
+        const {
+            scrollContainer,
+            lastPointerX,
+            lastPointerY
+        } = session;
+        const clientX = lastPointerX as number;
+        const clientY = lastPointerY as number;
+
+        const dx = session.scrollDx ?? 0;
+        const dy = session.scrollDy ?? 0;
+
+        const prevScrollLeft = scrollContainer.scrollLeft;
+        const prevScrollTop = scrollContainer.scrollTop;
+
+        scrollContainer.scrollLeft += dx;
+        scrollContainer.scrollTop += dy;
+
+        // Measure actual scroll change (browser clamps at boundaries)
+        const actualDx = scrollContainer.scrollLeft - prevScrollLeft;
+        const actualDy = scrollContainer.scrollTop - prevScrollTop;
+
+        // Apply translate to keep item under cursor during auto-scroll
+        // NOTE: offsetX/Y and min/max bounds are NOT adjusted for scroll
+        // because the active item is a position:fixed clone (now placed in
+        // the item's parent to preserve cascaded styles — see the clone
+        // creation note). A `fixed` element does not move when a (non-
+        // transformed) ancestor scrolls, so no scroll compensation is needed.
+        // Caveat: if an ancestor has `transform`/`filter`/`perspective`, `fixed`
+        // becomes `absolute`, and it WILL scroll with the container — see DOCS.md.
+        const { activeItem } = session;
+        const { x: xval, y: yval } = DnDManager.computeTranslate(session, clientX, clientY);
+        // Sync reorder offsets / target hover after scroll delta
+        DnDManager.updatePointerState(clientX, clientY);
+        activeItem.style.translate = `${xval}px ${yval}px`;
+
+        // Continue the loop
+        session.scrollLoopId = requestAnimationFrame(DnDManager.scrollLoop);
+    }
+
+    /**
+     * Compute the clamped translate offset for the active item within
+     * the current scope bounds, respecting the optional axis constraint.
+     */
+    static computeTranslate(
+        session: DragSession,
+        clientX: number,
+        clientY: number
+    ): { x: number; y: number } {
+        const { position } = session;
+        // Effective axis for the visual clone:
+        // - A trigger-level `axis:x|y` always constrains the clone.
+        // - The reorder zone's axis only constrains while the pointer is inside the zone;
+        let axis: 'x' | 'y' | undefined = session.triggerAxis;
+        if (!axis && session.reorderContainer) {
+            const r = session.reorderContainer.getBoundingClientRect();
+            const inZone = clientX >= r.left && clientX <= r.right
+                && clientY >= r.top && clientY <= r.bottom;
+            if (inZone) axis = session.reorderAxis;
+        }
+        let x = 0, y = 0;
+        if (!axis || axis !== 'y') {
+            const rawX = position.offsetX + clientX - position.startX;
+            if (position.minX !== position.maxX) x = Math.max(position.minX, Math.min(rawX, position.maxX));
+        }
+        if (!axis || axis !== 'x') {
+            const rawY = position.offsetY + clientY - position.startY;
+            if (position.minY !== position.maxY) y = Math.max(position.minY, Math.min(rawY, position.maxY));
+        }
+        return { x, y };
+    }
+
+    static setElementState(el: HTMLElement | null, state: string): void {
+        if (!el) return;
+        el.setAttribute(ATTR.STATE, state);
+    }
+
+    static removeElementState(el: HTMLElement | null): void {
+        if (!el) return;
+        el.removeAttribute(ATTR.STATE);
+    }
+
+    // events
+
+    /**
+     * Dispatch a custom DnD event on an element.
+     */
+    static dispatch(
+        element: HTMLElement | null,
+        type: EventType,
+        originalEvent: PointerEvent,
+        customDetail: object = {}
+    ): void {
+        if (!element) return;
+        const session = DnDManager.session as DragSession;
+        const detail: DnDDetail = {
+            type,
+            trigger: session.trigger,
+            activeItem: session.activeItem,
+            passiveItem: session.passiveItem,
+            scope: session.scope,
+            activeTarget: session.activeTarget,
+            passiveTargets: session.passiveTargets,
+            keys: { ...session.keys },
+            originalEvent,
+            ...customDetail
+        };
+        element.dispatchEvent(new CustomEvent(DnDManager.events[type], {
+            bubbles: true,
+            detail,
+        }));
+    }
+
+    // listeners
+
+    static listen(type: EventType, listener: DnDEventListener, ref?: HTMLElement) {
+        const element = ref || DnDManager.root;
+        if (!element) return () => {};
+        element.addEventListener(DnDManager.events[type], listener as EventListener);
+        return () => element.removeEventListener(DnDManager.events[type], listener as EventListener);
+    }
+}
+
+// init listeners
+DnDManager.init();
+
+// attrs
+export const trigger = (params: TriggerParams) => formAttrObj(ATTR.TRIGGER, stringify(params));
+
+// actors
+export const getItem = (trigger: HTMLElement) => DnDManager.getItem(trigger);
+export const getItemSiblings = (item: HTMLElement) => DnDManager.getItemSiblings(item);
+export const getReorderContainer = (item: HTMLElement) => DnDManager.getReorderContainer(item);
+export const getScope = (trigger: HTMLElement) => DnDManager.getScope(trigger);
+export const getTargets = (trigger: HTMLElement) => DnDManager.getTargets(trigger);
+
+// event listeners
+export const onDrag = (listener: DnDEventListener, ref?: HTMLElement) => DnDManager.listen('drag', listener, ref);
+export const onDragStart = (listener: DnDEventListener, ref?: HTMLElement) => DnDManager.listen('dragstart', listener, ref);
+export const onDragEnd = (listener: DnDEventListener, ref?: HTMLElement) => DnDManager.listen('dragend', listener, ref);
+export const onDrop = (listener: DnDEventListener, ref?: HTMLElement) => DnDManager.listen('drop', listener, ref);
+export const onDragEnter = (listener: DnDEventListener, ref?: HTMLElement) => DnDManager.listen('dragenter', listener, ref);
+export const onDragLeave = (listener: DnDEventListener, ref?: HTMLElement) => DnDManager.listen('dragleave', listener, ref);
+export const onReorder = (listener: DnDEventListener, ref?: HTMLElement) => DnDManager.listen('reorder', listener, ref);
+export const onTransfer = (listener: DnDEventListener, ref?: HTMLElement) => DnDManager.listen('transfer', listener, ref);
+
+// lifecycle
+export const destroy = () => DnDManager.destroy();
+export const init = () => DnDManager.init();
+
+// actions
+export const moveBy = (item: HTMLElement, delta: { x?: number; y?: number; }) => DnDManager.moveBy(item, delta);
+export const moveTo = (item: HTMLElement, translate: { x?: number; y?: number; }) => DnDManager.moveTo(item, translate);
+export const reset = (item: HTMLElement) => DnDManager.reset(item);

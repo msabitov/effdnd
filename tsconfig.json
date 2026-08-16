@@ -3,9 +3,8 @@
         "outDir": "./dist/",
         "noImplicitAny": true,
         "module": "es2022",
-        "target": "es6",
-        "jsx": "react",
-        "moduleResolution": "node",
+        "target": "es2022",
+        "moduleResolution": "bundler",
         "removeComments": false,
         "allowSyntheticDefaultImports": true,
         "strict": true,
@@ -14,8 +13,9 @@
         "declarationDir": "./dist/types",
         "strictPropertyInitialization": false,
         "lib": ["esnext", "DOM", "dom.iterable"],
+        "skipLibCheck": true,
         "types": ["@vitest/browser/matchers"]
     },
-    "include": ["index.ts", "use.ts"],
+    "include": ["index.ts"],
     "exclude": ["node_modules", "dist"]
 }

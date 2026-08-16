@@ -1,8 +1,13 @@
 {
   "name": "effdnd",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "description": "Self-confident Drag and Drop",
   "type": "module",
+  "sideEffects": [
+    "./dist/index.js",
+    "./dist/index.css",
+    "./dist/style.css.d.ts"
+  ],
   "scripts": {
     "build": "rollup -c",
     "test": "vitest"
@@ -12,22 +17,27 @@
     "reorder",
     "transfer",
     "dnd",
-    "web components",
+    "data-attributes",
     "ui",
-    "typescript"
+    "user interface",
+    "typescript",
+    "css"
   ],
   "main": "dist/index.js",
+  "module": "dist/index.js",
   "types": "dist/types/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.js"
+      "import": "./dist/index.js"
     },
-    "./use": {
-      "import": "./dist/use.js",
-      "require": "./dist/use.js"
+    "./style.css": {
+      "types": "./dist/style.css.d.ts",
+      "default": "./dist/index.css"
     }
+  },
+  "engines": {
+    "node": ">= 16"
   },
   "author": "Marat Sabitov",
   "license": "Apache-2.0",
@@ -50,7 +60,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://sourcecraft.dev/msabitov/effdnd"
+    "url": "https://github.com/msabitov/effdnd"
   },
   "homepage": "https://effnd.tech/dnd/"
 }

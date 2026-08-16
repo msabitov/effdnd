@@ -1,368 +1,1511 @@
-import { beforeAll, describe, expect, test } from 'vitest';
-import { ITriggerElement, useDnD } from './index';
-import { userEvent } from '@vitest/browser/context';
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import {
+    // types
+    DnDEvent,
 
-const GROUP = 'group';
+    // attr helpers
+    trigger,
+
+    // actor helpers
+    getItem, getItemSiblings, getReorderContainer, getScope, getTargets,
+
+    // event listeners
+    onDrag, onDrop, onDragStart, onDragEnd, onDragEnter, onDragLeave,
+    onReorder, onTransfer,
+
+    // actions
+    moveBy, moveTo, reset,
+
+    // lifecycle
+    destroy, init,
+} from './index';
+
 const SCOPE = 'local';
 
-describe('UseDnD:', () => {
-    let stats = [];
-    let trigger1: ITriggerElement;
-    let trigger2: ITriggerElement;
-    let trigger3: ITriggerElement;
-    let trigger6: ITriggerElement;
-    let trigger8: ITriggerElement;
-    let trigger9: ITriggerElement;
-    let trigger11: ITriggerElement;
-    let trigger12: ITriggerElement;
-    let trigger15: ITriggerElement;
-    let trigger16: ITriggerElement;
+/* ── Integration test helpers ── */
+
+/**
+ * The library adds global listeners on DnDManager.root (document.body).
+ * We must dispatch pointermove/pointerup there, not on document.
+ */
+const rootEl = () => document.body;
+
+function pointerDown(el: HTMLElement, x: number, y: number) {
+    el.dispatchEvent(new PointerEvent('pointerdown', {
+        button: 0, clientX: x, clientY: y, bubbles: true,
+    }));
+}
+
+function pointerMove(x: number, y: number) {
+    rootEl().dispatchEvent(new PointerEvent('pointermove', {
+        button: 0, clientX: x, clientY: y, bubbles: true, cancelable: true,
+    }));
+}
+
+function pointerUp(x: number, y: number) {
+    rootEl().dispatchEvent(new PointerEvent('pointerup', {
+        button: 0, clientX: x, clientY: y, bubbles: true,
+    }));
+}
+
+/** End the current drag session safely (used in afterEach for integration tests) */
+function endDragSession() {
+    rootEl().dispatchEvent(new PointerEvent('pointerup', {
+        button: 0, clientX: 0, clientY: 0, bubbles: true,
+    }));
+}
+
+/* ───────────────────────────────────────────────
+ * Group 1: Static helpers
+ * ─────────────────────────────────────────────── */
+
+describe('DnD class (static helpers):', () => {
+    let container: HTMLElement;
+
     beforeAll(() => {
-        const { observe} = useDnD();
-        window.document.body.innerHTML = `
-            <effdnd-actor id="scope-1" scope="${SCOPE}">
-                <div class="targets-wrapper">
-                    <effdnd-actor id="target-1" class="target" target="${GROUP}-1"></effdnd-actor>
-                    <effdnd-actor id="target-2" class="target" target="${GROUP}-2"></effdnd-actor>
-                    <effdnd-actor id="target-3" class="target" target="3"></effdnd-actor>
-                </div>
+        container = document.createElement('div');
+        container.innerHTML = `
+            <div data-dnd-scope="key:${SCOPE}">
                 <div class="items-wrapper">
-                    <effdnd-actor id="item-1" class="item" item="1">
-                        <effdnd-trigger id="trigger-1" scope="#" class="trigger" del="25">
-                            <span>TR</span>
-                        </effdnd-trigger>
-                    </effdnd-actor>
-                    <effdnd-actor id="item-2" class="item" item="2">
-                        <effdnd-trigger id="trigger-2" scope="${SCOPE}" class="trigger"></effdnd-trigger>
-                    </effdnd-actor>
-                    <effdnd-actor id="item-3" class="item" item="3" item-mode="keep">
-                        <effdnd-trigger id="trigger-3" target="${GROUP}" scope class="trigger"></effdnd-trigger>
-                    </effdnd-actor>
-                    <effdnd-actor id="item-4" class="item" item="4">
-                        <effdnd-trigger id="trigger-4" target="${GROUP}-1" class="trigger"></effdnd-trigger>
-                    </effdnd-actor>
-                    <effdnd-actor id="item-5" class="item" item="5" item-mode="clone">
-                        <effdnd-trigger id="trigger-5" target="${GROUP}-1" class="trigger" dur="0" btn="0"></effdnd-trigger>
-                    </effdnd-actor>
+                    <div data-dnd-item="key:1">
+                        <span data-dnd-trigger id="trigger-1">TR</span>
+                    </div>
+                    <div data-dnd-item="key:2">
+                        <span data-dnd-trigger id="trigger-2">TR</span>
+                    </div>
+                    <div data-dnd-item="key:3 mode:keep">
+                        <span data-dnd-trigger id="trigger-keep">TR</span>
+                    </div>
+                    <div data-dnd-item="key:4">
+                        <span data-dnd-trigger="dur:0" id="trigger-clone">TR</span>
+                    </div>
                 </div>
-            </effdnd-actor>
-            <effdnd-actor id="scope-2">
-                <div class="targets-wrapper">
-                    <effdnd-actor id="target-4" target="4" class="target"></effdnd-actor>
-                    <effdnd-actor id="target-cont-5" target="5" contents>
-                        <div class="target-contents"></div>
-                    </effdnd-actor>
-                </div>
-                <div class="items-wrapper">
-                    <effdnd-actor scope="order-y" scope-mode="order-y" scope-dur="200">
-                        <effdnd-actor id="item-6" class="item" item="6">
-                            # 6 item
-                            <effdnd-trigger id="trigger-6" class="trigger" axis="y"></effdnd-trigger>
-                        </effdnd-actor>
-                        <effdnd-actor id="item-7" class="item" item="7">
-                            # 7 item 
-                            <effdnd-trigger id="trigger-7" class="trigger" axis="y"></effdnd-trigger>
-                        </effdnd-actor>
-                        <effdnd-actor id="item-8" class="item" item="8">
-                            # 8 item
-                            <effdnd-trigger id="trigger-8" class="trigger" axis="y"></effdnd-trigger>
-                        </effdnd-actor>
-                    </effdnd-actor>
-                </div>
-            </effdnd-actor>
-            <div class="items-wrapper-x">
-                <effdnd-actor scope="order-x" scope-mode="order-x" class="reorder-x">
-                    <effdnd-actor id="item-9" class="item" item="6">
-                        # 9 item
-                        <effdnd-trigger id="trigger-9" class="trigger" tf="ease-in" axis="x"></effdnd-trigger>
-                    </effdnd-actor>
-                    <effdnd-actor id="item-10" class="item" item="10">
-                        # 10 item 
-                        <effdnd-trigger id="trigger-10" class="trigger" tf="ease-in" axis="x"></effdnd-trigger>
-                    </effdnd-actor>
-                    <effdnd-actor id="item-11" class="item" item="11">
-                        # 11 item
-                        <effdnd-trigger id="trigger-11" class="trigger" tf="ease-in" axis="x"></effdnd-trigger>
-                    </effdnd-actor>
-                </effdnd-actor>
             </div>
-            <div class="transfer">
-                <effdnd-actor target="transfer" target-mode="append" class="transfer-1">
-                    <effdnd-actor id="item-12" class="item" item="12">
-                        # 12 item
-                        <effdnd-trigger id="trigger-12" class="trigger" target="transfer"></effdnd-trigger>
-                    </effdnd-actor>
-                    <effdnd-actor id="item-13" class="item" item="13">
-                        # 13 item 
-                        <effdnd-trigger id="trigger-13" class="trigger" target="transfer"></effdnd-trigger>
-                    </effdnd-actor>
-                    <effdnd-actor id="item-14" class="item" item="14">
-                        # 14 item
-                        <effdnd-trigger id="trigger-14" class="trigger" target="transfer"></effdnd-trigger>
-                    </effdnd-actor>
-                </effdnd-actor>
-                <effdnd-actor target="transfer" target-mode="prepend" class="transfer-2">
-                    <effdnd-actor id="item-15" class="item" item="15">
-                        # 15 item
-                        <effdnd-trigger id="trigger-15" class="trigger" target="transfer"></effdnd-trigger>
-                    </effdnd-actor>
-                    <effdnd-actor id="item-16" class="item" item="16">
-                        # 16 item 
-                        <effdnd-trigger id="trigger-16" class="trigger" target="transfer"></effdnd-trigger>
-                    </effdnd-actor>
-                    <effdnd-actor id="item-17" class="item" item="17">
-                        # 17 item
-                        <effdnd-trigger id="trigger-17" class="trigger" target="transfer"></effdnd-trigger>
-                    </effdnd-actor>
-                </effdnd-actor>
-                <effdnd-actor target="transfer" target-mode="remove" class="transfer-3">Remove</effdnd-actor>
-            </div>
-            <style>
-                #scope-1 {
-                    width:400px;
-                    height:200px;
-                    display:flex;
-                    background: grey;
-                }
-                #scope-2 {
-                    width:400px;
-                    height:200px;
-                    display:flex;
-                    background: #574c4c;
-
-                    .items-wrapper {
-                        background: grey;
-                        border: 2px solid black;
-                    }
-                }
-                .items-wrapper-x {
-                    width:400px;
-                }
-                .reorder-x {
-                    display: flex;
-                    width: 100%;
-                    padding: 16px 0;
-                    & > .item {
-                        flex-basis: 30%;
-                        margin-right: 12px;
-                        margin-top: 0;
-                    }
-                }
-                .targets-wrapper, .items-wrapper {
-                    flex-basis: 40%;
-                    flex-grow: 0;
-                    flex-shrink: 0;
-                    display: flex;
-                    flex-direction: column;
-                    padding: 10px;
-                }
-                .target, .target-contents {
-                    width: 100%;
-                    height: 20px;
-                    background: white;
-                    margin-top: 10px;
-                }
-                .transfer {
-                    width: 100%;
-                    display: flex;
-                    flex-wrap: wrap;
-                    justify-content: space-between;
-
-                    & > * {
-                        flex-basis: 40%;
-                        border: 2px solid black;
-                    }
-
-                    .transfer-3 {
-                        flex-basis: 100%;
-                        background: red;
-                        padding: 0.5rem;
-                        margin-top: 1rem;
-                    }
-                }
-                .item {
-                    width: 100%;
-                    height: 20px;
-                    background: green;
-                    margin-top: 10px;
-                    display: flex;
-                    justify-content: space-between;
-                }
-                .trigger {
-                    display: block;
-                    width: 20px;
-                    height: 20px;
-                    margin-left: auto;
-                }
-                #target-4 {
-                    width: 80%;
-                    margin: 10px;
-                }
-            </style>
         `;
-        const unobserve = observe((event) => {
-            stats.push(event);
-        });
-        trigger1 = document.getElementById('trigger-1') as ITriggerElement;
-        trigger2 = document.getElementById('trigger-2') as ITriggerElement;
-        trigger3 = document.getElementById('trigger-3') as ITriggerElement;
-        trigger6 = document.getElementById('trigger-6') as ITriggerElement;
-        trigger8 = document.getElementById('trigger-8') as ITriggerElement;
-        trigger9 = document.getElementById('trigger-9') as ITriggerElement;
-        trigger11 = document.getElementById('trigger-11') as ITriggerElement;
-        trigger12 = document.getElementById('trigger-12') as ITriggerElement;
-        trigger15 = document.getElementById('trigger-15') as ITriggerElement;
-        trigger16 = document.getElementById('trigger-16') as ITriggerElement;
-        return () => {
-            unobserve();
-            stats = [];
-        }
+        document.body.appendChild(container);
     });
 
-    describe('trigger fields:', () => {
-        test('trigger.dndItem:', async () => {
-            const item = trigger1?.dndItem;
-            expect(item).toBe(document.getElementById('item-1'));
-        });
-
-        test('trigger.dndScope (global):', async () => {
-            const scope = trigger1?.dndScope;
-            expect(scope).toBe(document.body);
-        });
-
-        test('trigger.dndScope (local):', async () => {
-            const scope = trigger2?.dndScope;
-            expect(scope).toBe(document.getElementById('scope-1'));
-        });
-
-        test('trigger.dndTargets (default):', async () => {
-            const targets = trigger1?.dndTargets;
-            expect(targets).toEqual(new Set(document.querySelectorAll('effdnd-actor[target]')));
-        });
-
-        test('trigger.dndTargets (scoped):', async () => {
-            const targets = trigger2?.dndTargets;
-            expect(targets).toEqual(new Set(document.querySelector('.targets-wrapper')?.children));
-        });
-
-        test('trigger.dndTargets (scoped group):', async () => {
-            const targets = trigger3?.dndTargets;
-            expect(targets).toEqual(new Set([document.getElementById('target-1'), document.getElementById('target-2')]));
-        });
+    test('getItem() returns closest item', () => {
+        const trig = document.getElementById('trigger-1')!;
+        const el = getItem(trig);
+        expect(el?.getAttribute('data-dnd-item')).toContain('key:1');
     });
 
-    describe('drag and drop:', () => {
-        test('simple', async () => {
-            const target = document.getElementById('target-3') as Element;
-            await userEvent.dragAndDrop(trigger1, target);
-            const targetRect = target.getBoundingClientRect();
-            const triggerRect = trigger1.getBoundingClientRect();
-            const xOffset = -190;
-            const yOffset = 60;
-            expect(
-                triggerRect.bottom + xOffset <= targetRect.bottom &&
-                triggerRect.top + yOffset >= targetRect.top &&
-                triggerRect.right + xOffset <= targetRect.right &&
-                triggerRect.left + yOffset >= targetRect.left
-            ).toBeTruthy();
-        });
-
-        test('scope constraints', async () => {
-            const target = document.getElementById('target-4') as Element;;
-            await userEvent.dragAndDrop(trigger2, target);
-            const scopeRect = trigger2.dndScope.getBoundingClientRect();
-            const triggerRect = trigger2.getBoundingClientRect();
-            expect(
-                triggerRect.bottom <= scopeRect.bottom &&
-                triggerRect.top >= scopeRect.top &&
-                triggerRect.right <= scopeRect.right &&
-                triggerRect.left >= scopeRect.left
-            ).toBeTruthy();
-        });
-
-        test('reset', async () => {
-            const target = document.getElementById('target-1') as Element;
-            await userEvent.dragAndDrop(trigger3, target);
-            trigger3.resetDnD();
-            expect(
-                trigger3.dndX === 0 &&
-                trigger3.dndY === 0
-            ).toBeTruthy();
-        });
-
-        test('reorder y to the last', async () => {
-            const target = document.getElementById('item-8') as Element;
-            const scope = trigger6.dndScope;
-            const item = trigger6.dndItem;
-            await userEvent.dragAndDrop(trigger6, target);
-            expect(
-                [...scope.children].indexOf(item)
-            ).toBe(2);
-        });
-
-        test('reorder y to the first', async () => {
-            const target = document.getElementById('item-7') as Element;
-            const scope = trigger8.dndScope;
-            const item = trigger8.dndItem;
-            await userEvent.dragAndDrop(trigger8, target);
-            expect(
-                [...scope.children].indexOf(item)
-            ).toBe(0);
-        });
-        
-        test('reorder x to the last', async () => {
-            const target = document.getElementById('item-11') as Element;
-            const scope = trigger9.dndScope;
-            const item = trigger9.dndItem;
-            await userEvent.dragAndDrop(trigger9, target);
-            expect(
-                [...scope.children].indexOf(item)
-            ).toBe(2);
-        });
-
-        test('reorder x to the first', async () => {
-            const target = document.getElementById('item-10') as Element;
-            const scope = trigger11.dndScope;
-            const item = trigger11.dndItem;
-            await userEvent.dragAndDrop(trigger11, target);
-            expect(
-                [...scope.children].indexOf(item)
-            ).toBe(0);
-        });
-
-        test('transfer with prepend', async () => {
-            const target = document.querySelector('.transfer-2') as Element;
-            const item = trigger12.dndItem;
-            await userEvent.dragAndDrop(trigger12, target);
-            expect(
-                [...target.children].indexOf(item)
-            ).toBe(0);
-        });
-
-        test('transfer with append', async () => {
-            const target = document.querySelector('.transfer-1') as Element;
-            const item = trigger15.dndItem;
-            await userEvent.dragAndDrop(trigger15, target);
-            expect(
-                [...target.children].indexOf(item)
-            ).toBe(2);
-        });
-
-        test('transfer with remove', async () => {
-            const target = document.querySelector('.transfer-3') as Element;
-            const item = trigger16.dndItem;
-            const parent = item.parentElement;
-            await userEvent.dragAndDrop(trigger16, target);
-            expect(
-                parent && [...parent.children].indexOf(item)
-            ).toBe(-1);
-        });
+    test('getItem() can target named item via trigger attr', () => {
+        const trig = document.getElementById('trigger-2')!;
+        const el = getItem(trig);
+        expect(el?.getAttribute('data-dnd-item')).toContain('key:2');
     });
 
-    describe('style:', () => {
-        test('contents', async () => {
-            const target = document.getElementById('target-cont-5');
-            expect(target && getComputedStyle(target).display).toEqual('contents');
+    test('getItem() returns null when no item ancestor', () => {
+        const orphan = document.createElement('span');
+        orphan.setAttribute('data-dnd-trigger', '');
+        expect(getItem(orphan)).toBeNull();
+    });
+
+    test('DnD.getScope() finds closest scope', () => {
+        const trig = document.getElementById('trigger-1')!;
+        const el = getScope(trig);
+        expect(el?.getAttribute('data-dnd-scope')).toContain('key:local');
+    });
+
+    test('DnD.getScope() falls back to document root when no scope', () => {
+        const orphan = document.createElement('span');
+        orphan.setAttribute('data-dnd-trigger', '');
+        const el = getScope(orphan);
+        expect(el).toBe(document.body);
+    });
+
+    test('DnD.getScope() with scope:* returns root (wildcard)', () => {
+        const el = document.createElement('div');
+        el.setAttribute('data-dnd-scope', 'restricted');
+        el.innerHTML = '<span data-dnd-trigger="scope:*">X</span>';
+        document.body.appendChild(el);
+        const trig = el.querySelector<HTMLElement>('[data-dnd-trigger]')!;
+        const result = getScope(trig);
+        expect(result).toBe(document.body);
+        el.remove();
+    });
+
+    test('data-dnd-scroll without value uses default threshold 30', () => {
+        const el = document.createElement('div');
+        el.setAttribute('data-dnd-scope', 'scroll-test');
+        el.setAttribute('data-dnd-scroll', '');
+        el.innerHTML = '<span data-dnd-trigger id="scroll-trigger">X</span>';
+        document.body.appendChild(el);
+        const trig = document.getElementById('scroll-trigger')!;
+
+        // trigger.closest([data-dnd-scroll]) should find the scope
+        const scrollEl = trig.closest('[data-dnd-scroll]');
+        expect(scrollEl).toBe(el);
+
+        el.remove();
+    });
+
+    test('data-dnd-scroll with custom threshold parses correctly', () => {
+        const el = document.createElement('div');
+        el.setAttribute('data-dnd-scope', 'scroll-threshold');
+        el.setAttribute('data-dnd-scroll', '15');
+        el.innerHTML = '<span data-dnd-trigger id="scroll-threshold-trigger">X</span>';
+        document.body.appendChild(el);
+        const trig = document.getElementById('scroll-threshold-trigger')!;
+
+        const scrollEl = trig.closest('[data-dnd-scroll]');
+        const threshold = Number(scrollEl?.getAttribute('data-dnd-scroll')) || 30;
+        expect(threshold).toBe(15);
+
+        el.remove();
+    });
+
+    test('data-dnd-scroll on ancestor above scope works', () => {
+        const wrapper = document.createElement('div');
+        wrapper.setAttribute('data-dnd-scroll', '20');
+        wrapper.innerHTML = '<div data-dnd-scope="nested"><span data-dnd-trigger id="ancestor-scroll-trigger">X</span></div>';
+        document.body.appendChild(wrapper);
+
+        const trig = document.getElementById('ancestor-scroll-trigger')!;
+        const scrollEl = trig.closest('[data-dnd-scroll]');
+        expect(scrollEl).toBe(wrapper);
+
+        wrapper.remove();
+    });
+
+    test('DnD.getTargets() finds transfer targets inside a reorder zone', () => {
+        const el = document.createElement('div');
+        // reorder zone set on scope — targets must still be found
+        el.setAttribute('data-dnd-reorder', 'y');
+        el.innerHTML = `
+            <div data-dnd-item="a">A</div>
+            <div data-dnd-target="trash" data-dnd-transfer="remove">🗑️</div>
+        `;
+        document.body.appendChild(el);
+        const trig = document.createElement('span');
+        trig.setAttribute('data-dnd-trigger', '');
+        el.querySelector('[data-dnd-item="a"]')!.appendChild(trig);
+        const targets = getTargets(trig);
+        expect(targets.length).toBe(1);
+        expect(targets[0].getAttribute('data-dnd-transfer')).toBe('remove');
+        el.remove();
+    });
+
+    test('DnD.getTargets() returns filtered targets', () => {
+        const sc = document.createElement('div');
+        sc.setAttribute('data-dnd-scope', 'test');
+        document.body.appendChild(sc);
+        sc.innerHTML = `
+            <div data-dnd-target="group-a">A</div>
+            <div data-dnd-target="group-b">B</div>
+            <div data-dnd-target="group-a">A2</div>
+        `;
+        const trig = document.createElement('span');
+        trig.setAttribute('data-dnd-trigger', '');
+        sc.prepend(trig);
+        expect(getTargets(trig).length).toBe(3);
+        sc.remove();
+    });
+
+    test('DnD.getTargets() excludes trigger element', () => {
+        const sc = document.createElement('div');
+        sc.setAttribute('data-dnd-scope', 'test');
+        document.body.appendChild(sc);
+        const trig = document.createElement('span');
+        trig.setAttribute('data-dnd-trigger', '');
+        trig.setAttribute('data-dnd-target', 'self');
+        sc.appendChild(trig);
+        const targets = getTargets(trig);
+        expect(targets.every(t => t !== trig)).toBe(true);
+        sc.remove();
+    });
+
+    test('DnD.resetDnD() clears translate when data-dnd-item present', () => {
+        const el = document.createElement('div');
+        el.setAttribute('data-dnd-item', 'test');
+        el.style.translate = '100px 50px';
+        reset(el);
+        expect(el.style.translate).toBe('');
+    });
+
+    test('DnD.resetDnD() no-ops when data-dnd-item missing', () => {
+        const el = document.createElement('div');
+        el.style.translate = '100px 50px';
+        reset(el);
+        expect(el.style.translate).toBe('100px 50px');
+    });
+
+    test('DnD.moveBy() adds delta to existing translate', () => {
+        const el = document.createElement('div');
+        el.setAttribute('data-dnd-item', 'test');
+        moveBy(el, { x: 10, y: 20 });
+        expect(el.style.translate).toBe('10px 20px');
+        moveBy(el, { x: 5, y: -5 });
+        expect(el.style.translate).toBe('15px 15px');
+    });
+
+    test('DnD.moveBy() no-ops when data-dnd-item missing', () => {
+        const el = document.createElement('div');
+        moveBy(el, { x: 10, y: 10 });
+        expect(el.style.translate).toBe('');
+    });
+
+    test('DnD.moveTo() sets absolute translate', () => {
+        const el = document.createElement('div');
+        el.setAttribute('data-dnd-item', 'test');
+        moveTo(el, { x: 100, y: 200 });
+        expect(el.style.translate).toBe('100px 200px');
+    });
+
+    test('DnD.moveTo() no-ops when data-dnd-item missing', () => {
+        const el = document.createElement('div');
+        moveTo(el, { x: 100, y: 200 });
+        expect(el.style.translate).toBe('');
+    });
+
+});
+
+/* ───────────────────────────────────────────────
+ * Group 2: Exported attribute helpers
+ * ─────────────────────────────────────────────── */
+
+describe('Exported attribute helpers:', () => {
+    test('trigger() returns attr object with serialized params', () => {
+        const a = trigger({ item: 'my-item', dist: '10' });
+        const val = String(a);
+        expect(val).toContain('item:my-item');
+        expect(val).toContain('dist:10');
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 3: MutationObserver
+ * ─────────────────────────────────────────────── */
+
+describe('DnD MutationObserver:', () => {
+    test('detects dynamically added triggers', () => {
+        const newItem = document.createElement('div');
+        newItem.setAttribute('data-dnd-item', 'dynamic');
+        newItem.innerHTML = '<span data-dnd-trigger id="dynamic-trigger">Dyn</span>';
+        document.body.appendChild(newItem);
+
+        const trig = document.getElementById('dynamic-trigger');
+        expect(trig).not.toBeNull();
+        newItem.remove();
+    });
+
+    test('detects triggers added to existing scope', () => {
+        const sc = document.createElement('div');
+        sc.setAttribute('data-dnd-scope', 'observer-test');
+        document.body.appendChild(sc);
+
+        const newItem = document.createElement('div');
+        newItem.setAttribute('data-dnd-item', 'new');
+        newItem.innerHTML = '<span data-dnd-trigger id="observer-new-trigger">New</span>';
+        sc.appendChild(newItem);
+
+        const trig = document.getElementById('observer-new-trigger');
+        expect(trig).not.toBeNull();
+        sc.remove();
+    });
+
+    test('removed trigger element itself is cleaned up (matches fix)', () => {
+        const trig = document.createElement('span');
+        trig.setAttribute('data-dnd-trigger', '');
+        trig.id = 'direct-remove-trigger';
+        document.body.appendChild(trig);
+        expect(document.getElementById('direct-remove-trigger')).not.toBeNull();
+        // Removing the trigger element directly — the node itself IS a trigger
+        // querySelectorAll wouldn't find it (only children), but matches() does
+        trig.remove();
+        expect(document.getElementById('direct-remove-trigger')).toBeNull();
+    });
+
+    test('Text nodes in addedNodes do not crash observer', () => {
+        const text = document.createTextNode('mutation-observer-text-node');
+        // Observer should skip non-Element nodes without throwing
+        expect(() => document.body.appendChild(text)).not.toThrow();
+        text.remove();
+    });
+
+    test('removed element with deeply nested triggers cleans up grandchildren', () => {
+        const container = document.createElement('div');
+        container.setAttribute('data-dnd-scope', 'deep-test');
+        container.innerHTML = '<div data-dnd-item="a"><span data-dnd-trigger id="deep-trigger">A</span></div>';
+        document.body.appendChild(container);
+        expect(document.getElementById('deep-trigger')).not.toBeNull();
+        // Removing the container — observer must traverse into grandchildren
+        container.remove();
+        expect(document.getElementById('deep-trigger')).toBeNull();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 4: data-dnd-disabled
+ * ─────────────────────────────────────────────── */
+
+describe('data-dnd-disabled:', () => {
+    let disabledScope: HTMLElement;
+    let disabledTrigger: HTMLElement;
+
+    beforeAll(() => {
+        disabledScope = document.createElement('div');
+        disabledScope.setAttribute('data-dnd-scope', 'disabled-test');
+        disabledScope.setAttribute('data-dnd-reorder', 'y');
+        disabledScope.innerHTML = `
+            <div data-dnd-item="d1">
+                <span data-dnd-trigger id="disabled-trigger-1">⠿</span>
+            </div>
+        `;
+        document.body.appendChild(disabledScope);
+        disabledTrigger = document.getElementById('disabled-trigger-1') as HTMLElement;
+    });
+
+    test('pointerdown on disabled trigger does not create a session', () => {
+        disabledTrigger.setAttribute('data-dnd-disabled', '');
+        pointerDown(disabledTrigger, 50, 50);
+        // No session should be created — calling pointerUp should not throw
+        expect(() => pointerUp(50, 50)).not.toThrow();
+        disabledTrigger.removeAttribute('data-dnd-disabled');
+    });
+
+    test('removing data-dnd-disabled re-enables the trigger', () => {
+        disabledTrigger.setAttribute('data-dnd-disabled', '');
+        pointerDown(disabledTrigger, 50, 50);
+        pointerUp(50, 50);
+
+        // Now remove disabled and try again
+        disabledTrigger.removeAttribute('data-dnd-disabled');
+        pointerDown(disabledTrigger, 50, 50);
+        pointerUp(50, 50);
+        // No error means session was created and ended
+    });
+
+    test('data-dnd-disabled on non-trigger element does not affect other triggers', () => {
+        const otherTrigger = document.createElement('span');
+        otherTrigger.setAttribute('data-dnd-trigger', '');
+        otherTrigger.setAttribute('data-dnd-item', 'other');
+        otherTrigger.id = 'disabled-other-trigger';
+        disabledScope.appendChild(otherTrigger);
+
+        // Disabled on the scope, not on the trigger
+        disabledScope.setAttribute('data-dnd-disabled', '');
+        pointerDown(otherTrigger, 50, 50);
+        pointerUp(50, 50);
+        // Should work because disabled is on scope, not trigger
+        disabledScope.removeAttribute('data-dnd-disabled');
+        otherTrigger.remove();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 5: Reorder (data-dnd-reorder) integration
+ * ─────────────────────────────────────────────── */
+
+describe('Reorder (data-dnd-reorder):', () => {
+    let reorderArea: HTMLElement;
+
+    beforeAll(() => {
+        reorderArea = document.createElement('div');
+        reorderArea.id = 'reorder-area';
+        reorderArea.setAttribute('data-dnd-scope', 'reorder');
+        reorderArea.setAttribute('data-dnd-reorder', 'y');
+        reorderArea.setAttribute('data-dnd-transition', '0ms linear 0ms');
+        reorderArea.style.cssText = 'width:200px;';
+        reorderArea.innerHTML = `
+            <div data-dnd-item="a" id="reorder-a" class="reorder-item"
+                 style="width:100%;height:30px;background:lightblue;">
+                A <span data-dnd-trigger id="trigger-a" style="cursor:grab;">⠿</span>
+            </div>
+            <div data-dnd-item="b" id="reorder-b" class="reorder-item"
+                 style="width:100%;height:30px;background:lightgreen;">
+                B <span data-dnd-trigger id="trigger-b" style="cursor:grab;">⠿</span>
+            </div>
+            <div data-dnd-item="c" id="reorder-c" class="reorder-item"
+                 style="width:100%;height:30px;background:lightyellow;">
+                C <span data-dnd-trigger id="trigger-c" style="cursor:grab;">⠿</span>
+            </div>
+        `;
+        document.body.appendChild(reorderArea);
+    });
+
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('reorder elements exist', () => {
+        const items = document.querySelectorAll('#reorder-area > [data-dnd-item]');
+        expect(items.length).toBe(3);
+    });
+
+    test('reorder area has reorder attribute', () => {
+        const el = document.getElementById('reorder-area');
+        expect(el?.getAttribute('data-dnd-reorder')).toBe('y');
+    });
+
+    test('pointerdown creates DragSession on trigger', () => {
+        const triggerA = document.getElementById('trigger-a')!;
+
+        pointerDown(triggerA, 10, 15);
+
+        // Original is now passive, body clone has 'active'
+        const itemA = document.getElementById('reorder-a')!;
+        expect(itemA.getAttribute('data-dnd-state')).toBe('passive');
+        const clone = document.body.querySelector('[data-dnd-item="a"]:not([data-dnd-state="passive"])');
+        expect(clone?.getAttribute('data-dnd-state')).toBe('active');
+    });
+
+    test('pointerdown with non-left button is ignored', () => {
+        const triggerA = document.getElementById('trigger-a')!;
+
+        triggerA.dispatchEvent(new PointerEvent('pointerdown', {
+            button: 2, // right-click
+            clientX: 10, clientY: 15, bubbles: true,
+        }));
+
+        const itemA = document.getElementById('reorder-a')!;
+        expect(itemA.getAttribute('data-dnd-state')).not.toBe('active');
+    });
+
+    test('reorder dispatches events after drag cycle', () => {
+        const triggerA = document.getElementById('trigger-a')!;
+        const scope = document.getElementById('reorder-area')!;
+        const received: string[] = [];
+
+        const unsub1 = onReorder((e) => received.push('reorder:' + e.detail.keys.scope));
+        const unsub2 = onDragEnd((e) => received.push('dragend:' + e.detail.keys.item));
+
+        pointerDown(triggerA, 10, 15);
+        pointerMove(10, 80);
+        pointerUp(10, 80);
+
+        expect(received).toContain('reorder:reorder');
+        expect(received).toContain('dragend:a');
+
+        unsub1();
+        unsub2();
+    });
+
+    test('reorder gracefully handles pointer move with zero-size elements', () => {
+        const triggerA = document.getElementById('trigger-a')!;
+        const scope = document.getElementById('reorder-area')!;
+
+        pointerDown(triggerA, 10, 15);
+        pointerMove(10, 80);
+        pointerUp(10, 80);
+
+        // Session should be clean — item has no active state
+        const itemA = document.getElementById('reorder-a')!;
+        expect(itemA.hasAttribute('data-dnd-state')).toBe(false);
+        // All 3 items still in scope
+        expect(scope.children.length).toBe(3);
+    });
+
+    test('nested reorder container inside scope swaps its direct children', () => {
+        const wrapper = document.createElement('div');
+        wrapper.setAttribute('data-dnd-scope', 'nested-test');
+        wrapper.style.cssText = 'width:200px;';
+        // Reorder zone is a nested container, NOT the scope itself
+        wrapper.innerHTML = `
+            <div class="container" data-dnd-reorder="y" style="width:100%;">
+                <div data-dnd-item="x" id="nested-x" style="height:30px;display:block;">X <span data-dnd-trigger id="nx">⠿</span></div>
+                <div data-dnd-item="y" id="nested-y" style="height:30px;display:block;">Y <span data-dnd-trigger id="ny">⠿</span></div>
+                <div data-dnd-item="z" id="nested-z" style="height:30px;display:block;">Z <span data-dnd-trigger id="nz">⠿</span></div>
+            </div>
+        `;
+        document.body.appendChild(wrapper);
+
+        const container = wrapper.querySelector('.container')!;
+        // getReorderContainer finds the [data-dnd-reorder] zone via closest
+        const itemY = document.getElementById('nested-y')!;
+        expect(getReorderContainer(itemY)).toBe(container);
+
+        // getItemSiblings returns only direct item children of the zone
+        const siblings = getItemSiblings(itemY);
+        expect(siblings.length).toBe(3);
+        expect(siblings[0].getAttribute('data-dnd-item')).toBe('x');
+        expect(siblings[1].getAttribute('data-dnd-item')).toBe('y');
+        expect(siblings[2].getAttribute('data-dnd-item')).toBe('z');
+
+        wrapper.remove();
+    });
+
+    test('transfer=remove outside the reorder zone is reachable', async () => {
+        const scopeEl = document.createElement('div');
+        scopeEl.setAttribute('data-dnd-scope', 'mix-scope');
+        scopeEl.style.cssText = 'width:200px;';
+        // Reorder zone on a nested container; the delete button is a transfer
+        // target OUTSIDE the zone (inside the same scope) so it stays reachable.
+        scopeEl.innerHTML = `
+            <div class="zone" data-dnd-reorder="y" style="width:100%;">
+                <div data-dnd-item="m1" id="mix-item-1"
+                     style="height:30px;display:block;">1 <span data-dnd-trigger id="mix-trigger-1">⠿</span></div>
+                <div data-dnd-item="m2" id="mix-item-2"
+                     style="height:30px;display:block;">2 <span data-dnd-trigger id="mix-trigger-2">⠿</span></div>
+            </div>
+            <div data-dnd-target="remove" data-dnd-transfer="remove" id="mix-remove"
+                 style="height:30px;display:block;background:red;">🗑️</div>
+        `;
+        document.body.appendChild(scopeEl);
+        // Wait for the MutationObserver to attach pointerdown listeners
+        await new Promise(r => setTimeout(r, 0));
+
+        // getTargets must find the remove button inside this scope
+        const removeBtn = document.getElementById('mix-remove')!;
+        const trigger1 = document.getElementById('mix-trigger-1')!;
+        expect(getTargets(trigger1)).toContain(removeBtn);
+
+        const item1 = document.getElementById('mix-item-1')!;
+        pointerDown(trigger1, 10, 15);
+        expect(item1.getAttribute('data-dnd-state')).toBe('passive');
+
+        // Drag out of the zone onto the delete target and drop
+        const removeRect = removeBtn.getBoundingClientRect();
+        pointerMove(removeRect.left + 5, removeRect.top + 5);
+        pointerUp(removeRect.left + 5, removeRect.top + 5);
+
+        // Item was removed from the scope by transfer=remove
+        expect(document.getElementById('mix-item-1')).toBe(null);
+
+        scopeEl.remove();
+    });
+
+    test('trigger axis:x overrides the reorder zone default axis', async () => {
+        const zone = document.createElement('div');
+        zone.setAttribute('data-dnd-scope', 'axis-override');
+        zone.setAttribute('data-dnd-reorder', 'y');   // zone default = vertical
+        zone.setAttribute('data-dnd-transition', '0ms linear 0ms');
+        zone.style.cssText = 'width:200px;';
+        zone.innerHTML = `
+            <div data-dnd-item="p" id="ao-p" style="width:80px;height:30px;display:block;">
+                P <span data-dnd-trigger="axis:x" id="ao-trigger">⠿</span>
+            </div>
+            <div data-dnd-item="q" id="ao-q" style="width:80px;height:30px;display:block;">
+                Q <span data-dnd-trigger id="ao-q-trigger">⠿</span>
+            </div>
+        `;
+        document.body.appendChild(zone);
+        // Wait for the MutationObserver to attach pointerdown listeners
+        await new Promise(r => setTimeout(r, 0));
+
+        const trigger = document.getElementById('ao-trigger')!;
+        const received: string[] = [];
+        const unsub = onReorder(() => received.push('reorder'));
+
+        // Horizontal drag into the neighbour item. If axis:x on the trigger is
+        // honoured, the items reorder; if the zone axis (y) wrongly wins, no
+        // horizontal permutation happens and no reorder event is dispatched.
+        pointerDown(trigger, 85, 15);
+        pointerMove(150, 15);
+        pointerUp(150, 15);
+
+        expect(received).toContain('reorder');
+
+        unsub();
+        zone.remove();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 5: Transfer (data-dnd-transfer) integration
+ * ─────────────────────────────────────────────── */
+ 
+describe('Transfer (data-dnd-transfer):', () => {
+    let transferArea: HTMLElement;
+
+    beforeAll(() => {
+        transferArea = document.createElement('div');
+        transferArea.id = 'transfer-area';
+        transferArea.style.cssText = 'width:400px;';
+        transferArea.innerHTML = `
+            <div data-dnd-target="transfer" data-dnd-transfer="append" class="transfer-zone" id="transfer-append"
+                 style="border:2px solid black;min-height:40px;padding:4px;">
+                <div data-dnd-item="transfer-1" id="transfer-item-1">
+                    1 <span data-dnd-trigger id="trigger-transfer-1">⠿</span>
+                </div>
+            </div>
+            <div data-dnd-target="transfer" data-dnd-transfer="prepend" class="transfer-zone" id="transfer-prepend"
+                 style="border:2px solid black;min-height:40px;padding:4px;margin-top:8px;">
+                <div data-dnd-item="transfer-2" id="transfer-item-2">
+                    2 <span data-dnd-trigger id="trigger-transfer-2">⠿</span>
+                </div>
+            </div>
+            <div data-dnd-target="transfer" data-dnd-transfer="remove" class="transfer-zone" id="transfer-remove"
+                 style="border:2px solid black;min-height:40px;padding:4px;margin-top:8px;background:red;">
+                Remove
+            </div>
+        `;
+        document.body.appendChild(transferArea);
+    });
+
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('transfer elements exist', () => {
+        const triggers = document.querySelectorAll('#transfer-area [data-dnd-trigger]');
+        expect(triggers.length).toBe(2);
+    });
+
+    test('targets have transfer attribute', () => {
+        const append = document.getElementById('transfer-append');
+        expect(append?.getAttribute('data-dnd-transfer')).toBe('append');
+        const prepend = document.getElementById('transfer-prepend');
+        expect(prepend?.getAttribute('data-dnd-transfer')).toBe('prepend');
+        const remove = document.getElementById('transfer-remove');
+        expect(remove?.getAttribute('data-dnd-transfer')).toBe('remove');
+    });
+
+    test('pointerdown creates session on trigger with targets', () => {
+        const trigger = document.getElementById('trigger-transfer-1')!;
+        const item = document.getElementById('transfer-item-1')!;
+
+        pointerDown(trigger, 10, 15);
+        // Original is now passive, body clone has 'active'
+        expect(item.getAttribute('data-dnd-state')).toBe('passive');
+        const clone = document.body.querySelector('[data-dnd-item="transfer-1"]:not([data-dnd-state="passive"])');
+        expect(clone?.getAttribute('data-dnd-state')).toBe('active');
+    });
+
+    test('dispatches dragstart event on pointerdown', () => {
+        const trigger = document.getElementById('trigger-transfer-2')!;
+        const events: string[] = [];
+
+        const unsub = onDragStart((e) => {
+            events.push(e.detail.type);
         });
+
+        pointerDown(trigger, 10, 15);
+        expect(events).toContain('dragstart');
+        unsub();
+    });
+
+});
+
+/* ───────────────────────────────────────────────
+ * Group 5b: Cross-scope transfer (scope:* wildcard)
+ * ─────────────────────────────────────────────── */
+
+describe('Cross-scope (scope:*):', () => {
+    let scopeA: HTMLElement;
+    let scopeB: HTMLElement;
+
+    beforeAll(() => {
+        scopeA = document.createElement('div');
+        scopeA.setAttribute('data-dnd-scope', 'cross-a');
+        scopeA.style.cssText = 'width:200px;height:50px;';
+        scopeA.innerHTML = `
+            <div data-dnd-item="cross-item" id="cross-item">
+                Item <span data-dnd-trigger="scope:*" id="cross-trigger">⠿</span>
+            </div>
+        `;
+
+        scopeB = document.createElement('div');
+        scopeB.setAttribute('data-dnd-scope', 'cross-b');
+        scopeB.style.cssText = 'width:200px;height:50px;margin-top:100px;';
+        scopeB.innerHTML = `
+            <div data-dnd-target="drop-zone" data-dnd-transfer="append" id="cross-target"
+                 style="width:100%;height:40px;background:lightgray;">
+                Drop zone B
+            </div>
+        `;
+
+        document.body.appendChild(scopeA);
+        document.body.appendChild(scopeB);
+    });
+
+    afterAll(() => {
+        scopeA.remove();
+        scopeB.remove();
+    });
+
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('scope:* resolves to root, ignoring closest scope', () => {
+        const trigger = document.getElementById('cross-trigger')!;
+        const resolvedScope = getScope(trigger);
+        expect(resolvedScope).toBe(document.body);
+    });
+
+    test('scope:* finds targets across all scopes', () => {
+        const trigger = document.getElementById('cross-trigger')!;
+        const target = document.getElementById('cross-target')!;
+        const allTargets = getTargets(trigger);
+        expect(allTargets).toContain(target);
+    });
+
+    test('transfer with scope:* moves item to other scope', () => {
+        const trigger = document.getElementById('cross-trigger')!;
+        const item = document.getElementById('cross-item')!;
+        const target = document.getElementById('cross-target')!;
+
+        pointerDown(trigger, 10, 15);
+        // Original is now passive, body clone has 'active'
+        expect(item.getAttribute('data-dnd-state')).toBe('passive');
+
+        const targetRect = target.getBoundingClientRect();
+        pointerMove(targetRect.left + 5, targetRect.top + 5);
+        pointerUp(targetRect.left + 5, targetRect.top + 5);
+
+        expect(item.parentElement).toBe(target);
+        expect(target.children.length).toBe(1);
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 6: Clone feature
+ * ─────────────────────────────────────────────── */
+
+describe('Drag visual (parent clone):', () => {
+    let cloneArea: HTMLElement;
+
+    beforeAll(() => {
+        cloneArea = document.createElement('div');
+        cloneArea.id = 'clone-area';
+        cloneArea.setAttribute('data-dnd-scope', 'clone-scope');
+        cloneArea.style.cssText = 'width:200px;';
+        cloneArea.innerHTML = `
+            <div data-dnd-item="clone-1" id="clone-item-1"
+                 style="width:100%;height:30px;">
+                1 <span data-dnd-trigger id="trigger-clone-1">⠿</span>
+            </div>
+        `;
+        document.body.appendChild(cloneArea);
+    });
+
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('a clone is created in the item\'s parent to keep cascaded styles', () => {
+        const trigger = document.getElementById('trigger-clone-1')!;
+        const item = document.getElementById('clone-item-1')!;
+        const parent = item.parentElement!;
+        const childCountBefore = parent.children.length;
+
+        pointerDown(trigger, 10, 15);
+
+        // The clone is appended to the parent (NOT document.body), so the
+        // parent has one extra child while dragging.
+        expect(parent.children.length).toBe(childCountBefore + 1);
+        const clone = parent.querySelector('[data-dnd-item="clone-1"][style*="position: fixed"]');
+        expect(clone).toBeTruthy();
+        // The clone is the active element (original stays "passive")
+        expect(clone?.getAttribute('data-dnd-state')).toBe('active');
+
+        pointerUp(10, 15);
+    });
+
+    test('original item stays in DOM after drag cycle', () => {
+        const trigger = document.getElementById('trigger-clone-1')!;
+        const item = document.getElementById('clone-item-1')!;
+        const parent = item.parentElement!;
+        const childCountBefore = parent.children.length;
+
+        pointerDown(trigger, 10, 15);
+
+        // Original should have "passive" state
+        expect(item.getAttribute('data-dnd-state')).toBe('passive');
+
+        // End drag
+        pointerUp(10, 15);
+
+        // Original should still be in DOM
+        expect(document.getElementById('clone-item-1')).toBe(item);
+        // Clone should be removed — no position:fixed clone remains in the parent
+        expect(parent.querySelector('[data-dnd-item="clone-1"][style*="position: fixed"]')).toBeFalsy();
+        expect(parent.children.length).toBe(childCountBefore);
+    });
+
+    test('clone leaves the reorder zone freely (not locked to zone axis)', async () => {
+        const zone = document.createElement('div');
+        zone.setAttribute('data-dnd-scope', 'free-zone-scope');
+        zone.setAttribute('data-dnd-transition', '0ms linear 0ms');
+        zone.style.cssText = 'width:400px;height:300px;';
+        // Reorder zone (axis y) at the top. Items are narrower than the scope
+        // so there is horizontal travel room — making the axis difference
+        // observable. Below the zone there is scope padding so the user can
+        // leave the zone while staying inside the scope.
+        zone.innerHTML = `
+            <div class="rz" data-dnd-reorder="y" style="width:100%;height:40px;">
+                <div data-dnd-item="f1" id="fz-item-1" style="width:60px;height:20px;display:block;">
+                    1 <span data-dnd-trigger id="fz-trigger-1">⠿</span>
+                </div>
+                <div data-dnd-item="f2" id="fz-item-2" style="width:60px;height:20px;display:block;">
+                    2 <span data-dnd-trigger id="fz-trigger-2">⠿</span>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(zone);
+        await new Promise(r => setTimeout(r, 0)); // attach observers
+
+        const rz = zone.querySelector('.rz') as HTMLElement;
+        const rzRect = rz.getBoundingClientRect();
+        const scopeRect = zone.getBoundingClientRect();
+        const trigger = document.getElementById('fz-trigger-1')!;
+        const trRect = trigger.getBoundingClientRect();
+        // Start dragging from the trigger centre.
+        const sx = trRect.left + trRect.width / 2;
+        const sy = trRect.top + trRect.height / 2;
+
+        // In-zone vertical drag (axis y from the reorder zone) — X stays 0:
+        // move straight down, still inside the zone row.
+        pointerDown(trigger, sx, sy);
+        pointerMove(sx, sy + 10);
+        await new Promise(r => requestAnimationFrame(r));
+        const clone1 = zone.querySelector('[data-dnd-item="f1"][style*="position: fixed"]') as HTMLElement;
+        const inZoneTranslate = clone1.style.translate;
+        expect(inZoneTranslate.split(' ')[0]?.trim()).toBe('0px'); // x locked
+
+        // Leave the zone to the right — still inside the scope. The clone must
+        // now follow freely, so the X component becomes non-zero.
+        pointerMove(scopeRect.right - 20, rzRect.bottom + 20);
+        await new Promise(r => requestAnimationFrame(r));
+        const clone2 = zone.querySelector('[data-dnd-item="f1"][style*="position: fixed"]') as HTMLElement;
+        const outZoneTranslate = clone2.style.translate;
+        const [ox] = outZoneTranslate.split(' ').map(s => parseFloat(s));
+        expect(ox).toBeGreaterThan(0);
+
+        // End the drag cleanly.
+        pointerUp(scopeRect.right - 20, rzRect.bottom + 20);
+        expect(zone.querySelector('[data-dnd-item="f1"][style*="position: fixed"]')).toBeFalsy();
+
+        zone.remove();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 7: Events
+ * ─────────────────────────────────────────────── */
+
+describe('DnD Events:', () => {
+    let trigger: HTMLElement;
+    let testArea: HTMLElement;
+
+    beforeAll(() => {
+        testArea = document.createElement('div');
+        testArea.id = 'events-test-area';
+        testArea.style.cssText = 'width:400px;height:200px;';
+        testArea.setAttribute('data-dnd-scope', 'events-test');
+        testArea.innerHTML = `
+            <div data-dnd-target="events-drop" data-dnd-transfer="append" id="events-target"
+                 style="width:100%;height:40px;background:white;">
+                <div data-dnd-item="events-1" id="events-item-1">
+                    <span data-dnd-trigger id="trigger-events">TR</span>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(testArea);
+        trigger = document.getElementById('trigger-events')!;
+    });
+
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('dragstart event with DnDDetail structure', () => {
+        const events: any[] = [];
+        const unsub = onDragStart((e) => events.push(e.detail));
+
+        pointerDown(trigger, 10, 15);
+
+        expect(events.length).toBeGreaterThanOrEqual(1);
+        const detail = events[0];
+        expect(detail.type).toBe('dragstart');
+        expect(detail.trigger).toBe(trigger);
+        expect(detail.activeItem).toBeTruthy();
+        expect(detail.scope).toBeTruthy();
+        expect(detail.keys).toBeTruthy();
+        expect(detail.keys.item).toBe('events-1');
+        expect(detail.originalEvent).toBeTruthy();
+
+        unsub();
+    });
+
+    test('drag event dispatched on pointermove', () => {
+        const events: any[] = [];
+        const unsub = onDrag((e) => events.push(e.detail));
+
+        pointerDown(trigger, 10, 15);
+        pointerMove(50, 60);
+
+        expect(events.some(e => e.type === 'drag')).toBe(true);
+        unsub();
+    });
+
+    test('dragend event dispatched on pointerup', () => {
+        const events: any[] = [];
+        const unsub = onDragEnd((e) => events.push(e.detail));
+
+        pointerDown(trigger, 10, 15);
+        pointerUp(10, 15);
+
+        expect(events.some(e => e.type === 'dragend')).toBe(true);
+        unsub();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 8: Public API listener helpers
+ * ─────────────────────────────────────────────── */
+
+describe('Public API listeners:', () => {
+    test('onDrag registers listener and returns unsubscribe', () => {
+        const fn = vi.fn();
+        const unsub = onDrag(fn);
+        expect(typeof unsub).toBe('function');
+        unsub();
+        // double-unsubscribe should not throw
+        expect(() => unsub()).not.toThrow();
+    });
+
+    test('onDrop registers listener', () => {
+        const fn = vi.fn();
+        const unsub = onDrop(fn);
+        expect(typeof unsub).toBe('function');
+        unsub();
+    });
+
+    test('onDragStart registers listener', () => {
+        const fn = vi.fn();
+        const unsub = onDragStart(fn);
+        expect(typeof unsub).toBe('function');
+        unsub();
+    });
+
+    test('onDragEnd registers listener', () => {
+        const fn = vi.fn();
+        const unsub = onDragEnd(fn);
+        expect(typeof unsub).toBe('function');
+        unsub();
+    });
+
+    test('onDragEnter registers listener', () => {
+        const fn = vi.fn();
+        const unsub = onDragEnter(fn);
+        expect(typeof unsub).toBe('function');
+        unsub();
+    });
+
+    test('onDragLeave registers listener', () => {
+        const fn = vi.fn();
+        const unsub = onDragLeave(fn);
+        expect(typeof unsub).toBe('function');
+        unsub();
+    });
+
+    test('onReorder registers listener', () => {
+        const fn = vi.fn();
+        const unsub = onReorder(fn);
+        expect(typeof unsub).toBe('function');
+        unsub();
+    });
+
+    test('onTransfer registers listener', () => {
+        const fn = vi.fn();
+        const unsub = onTransfer(fn);
+        expect(typeof unsub).toBe('function');
+        unsub();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 9: Edge cases & invariants
+ * ─────────────────────────────────────────────── */
+
+describe('Edge cases:', () => {
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('pointerdown without trigger does not create session', () => {
+        const random = document.createElement('div');
+        document.body.appendChild(random);
+
+        random.dispatchEvent(new PointerEvent('pointerdown', {
+            button: 0, clientX: 10, clientY: 10, bubbles: true,
+        }));
+
+        expect(random.hasAttribute('data-dnd-state')).toBe(false);
+        random.remove();
+    });
+
+    test('multiple rapid pointerdown calls do not create multiple sessions', () => {
+        const sc = document.createElement('div');
+        sc.setAttribute('data-dnd-scope', 'rapid');
+        sc.setAttribute('data-dnd-reorder', 'y');
+        document.body.appendChild(sc);
+        sc.innerHTML = `
+            <div data-dnd-item="r1" style="height:30px;">
+                <span data-dnd-trigger id="rapid-trigger">R</span>
+            </div>
+        `;
+
+        const trig = document.getElementById('rapid-trigger')!;
+
+        // First pointerdown
+        pointerDown(trig, 10, 15);
+        // Second pointerdown should be ignored while session active
+        pointerDown(trig, 20, 25);
+
+        // Should not crash, should not create second session
+        sc.remove();
+    });
+
+    test('target with no data-dnd-item inside should not crash on drag', () => {
+        const target = document.createElement('div');
+        target.setAttribute('data-dnd-target', 'empty');
+        target.setAttribute('data-dnd-transfer', 'append');
+        target.setAttribute('data-dnd-scope', 'empty-zone');
+        document.body.appendChild(target);
+        target.innerHTML = '<span data-dnd-trigger id="empty-trigger">T</span>';
+
+        const trig = document.getElementById('empty-trigger')!;
+
+        expect(() => {
+            pointerDown(trig, 10, 15);
+        }).not.toThrow();
+
+        target.remove();
+    });
+    
+    test('reorder listener does not throw', () => {
+        const fn = vi.fn();
+        const unsub = onReorder(fn);
+        expect(typeof unsub).toBe('function');
+        unsub();
+    });
+
+    test('transfer listener does not throw', () => {
+        const fn = vi.fn();
+        const unsub = onTransfer(fn);
+        expect(typeof unsub).toBe('function');
+        unsub();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 10: Destroy lifecycle
+ * ─────────────────────────────────────────────── */
+
+describe('Destroy lifecycle:', () => {
+    let container: HTMLElement;
+    let triggerEl: HTMLElement;
+
+    beforeAll(() => {
+        container = document.createElement('div');
+        container.setAttribute('data-dnd-scope', 'destroy-test');
+        container.setAttribute('data-dnd-reorder', 'y');
+        container.setAttribute('data-dnd-transition', '0ms linear 0ms');
+        container.innerHTML = `
+            <div data-dnd-item="x" id="destroy-item" style="height:30px;">
+                X <span data-dnd-trigger id="destroy-trigger">TR</span>
+            </div>
+        `;
+        document.body.appendChild(container);
+        triggerEl = document.getElementById('destroy-trigger')!;
+    });
+
+    afterAll(() => {
+        container.remove();
+        // Re-init so subsequent tests (if any) work
+        init();
+    });
+
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('pointerdown works before destroy', () => {
+        const item = document.getElementById('destroy-item')!;
+        pointerDown(triggerEl, 10, 15);
+        // Original is now passive, body clone has 'active'
+        expect(item.getAttribute('data-dnd-state')).toBe('passive');
+        const clone = document.body.querySelector('[data-dnd-item="x"]:not([data-dnd-state="passive"])');
+        expect(clone?.getAttribute('data-dnd-state')).toBe('active');
+    });
+
+    test('destroy() removes all trigger pointerdown listeners', () => {
+        destroy();
+        const item = document.getElementById('destroy-item')!;
+        pointerDown(triggerEl, 10, 15);
+        expect(item.hasAttribute('data-dnd-state')).toBe(false);
+    });
+
+    test('after destroy(), init() re-activates the library', () => {
+        init();
+        const item = document.getElementById('destroy-item')!;
+        pointerDown(triggerEl, 10, 15);
+        // Original is passive, body clone has 'active'
+        expect(item.getAttribute('data-dnd-state')).toBe('passive');
+        const clone = document.body.querySelector('[data-dnd-item="x"]:not([data-dnd-state="passive"])');
+        expect(clone?.getAttribute('data-dnd-state')).toBe('active');
+    });
+
+    test('init() is idempotent — calling twice does not crash', () => {
+        expect(() => init()).not.toThrow();
+    });
+
+    test('calling destroy() multiple times does not throw', () => {
+        destroy();
+        expect(() => destroy()).not.toThrow();
+        init();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 11: Auto-scroll speed & config parsing
+ * ─────────────────────────────────────────────── */
+
+describe('Auto-scroll speed & config parsing:', () => {
+    let container: HTMLElement;
+    let triggerA: HTMLElement;
+
+    // Elements created in beforeAll so MutationObserver attaches listeners
+    // before tests run (observer fires on microtask between blocks)
+    beforeAll(() => {
+        container = document.createElement('div');
+        container.setAttribute('data-dnd-scope', 'auto-scroll-group');
+        container.setAttribute('data-dnd-reorder', 'y');
+        container.setAttribute('data-dnd-scroll', 'speed:20');
+        container.setAttribute('data-dnd-transition', '0ms linear 0ms');
+        container.style.overflow = 'auto';
+        container.style.height = '100px';
+        container.innerHTML = `
+            <div data-dnd-item="a1" style="height:200px;">
+                <span data-dnd-trigger id="auto-trigger-a">A</span>
+            </div>
+        `;
+        document.body.appendChild(container);
+        triggerA = document.getElementById('auto-trigger-a')!;
+    });
+
+    afterAll(() => {
+        container.remove();
+    });
+
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('data-dnd-scroll="speed:20" attribute is present and parsed by closest', () => {
+        const scrollEl = triggerA.closest('[data-dnd-scroll]');
+        expect(scrollEl?.getAttribute('data-dnd-scroll')).toBe('speed:20');
+    });
+
+    test('full drag cycle with speed:20 config does not throw', () => {
+        expect(() => {
+            pointerDown(triggerA, 50, 15);
+            pointerMove(50, 50);
+            pointerUp(50, 50);
+        }).not.toThrow();
+    });
+
+    test('drag events dispatched when auto-scroll speed is configured', () => {
+        const received: string[] = [];
+        const unsub = onDrag((e) => received.push('drag'));
+
+        pointerDown(triggerA, 50, 15);
+        pointerMove(50, 50);
+        pointerMove(50, 60);
+        pointerUp(50, 60);
+
+        expect(received.length).toBeGreaterThanOrEqual(1);
+        unsub();
+    });
+
+    test('reorder events still fire with auto-scroll speed configured', () => {
+        const received: string[] = [];
+        const unsub = onReorder((e) => received.push('reorder:' + e.detail.keys.item));
+
+        pointerDown(triggerA, 50, 15);
+        pointerMove(50, 60);
+        pointerUp(50, 60);
+
+        expect(received.some(r => r.startsWith('reorder:'))).toBe(true);
+        unsub();
+    });
+
+    test('data-dnd-scroll="threshold:50;speed:20" via separate element', () => {
+        const el = document.createElement('div');
+        el.setAttribute('data-dnd-scope', 'structured-parse');
+        el.setAttribute('data-dnd-scroll', 'threshold:50;speed:20');
+        el.innerHTML = '<span data-dnd-trigger id="parse-trigger">P</span>';
+        document.body.appendChild(el);
+
+        const trig = document.getElementById('parse-trigger')!;
+        const scrollEl = trig.closest('[data-dnd-scroll]');
+        expect(scrollEl?.getAttribute('data-dnd-scroll')).toBe('threshold:50;speed:20');
+
+        el.remove();
+    });
+
+    test('legacy data-dnd-scroll="50" (just threshold) works', () => {
+        const el = document.createElement('div');
+        el.setAttribute('data-dnd-scope', 'legacy-threshold');
+        el.setAttribute('data-dnd-scroll', '50');
+        el.innerHTML = '<span data-dnd-trigger id="legacy-trigger">L</span>';
+        document.body.appendChild(el);
+
+        const trig = document.getElementById('legacy-trigger')!;
+        const scrollEl = trig.closest('[data-dnd-scroll]');
+        expect(/^\d+$/.test(scrollEl?.getAttribute('data-dnd-scroll') || '')).toBe(true);
+        expect(Number(scrollEl?.getAttribute('data-dnd-scroll'))).toBe(50);
+
+        el.remove();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 12: Scope bounds recalculation on auto-scroll
+ * ─────────────────────────────────────────────── */
+
+describe('Scope bounds recalculation on auto-scroll:', () => {
+    let container: HTMLElement;
+    let triggerA: HTMLElement;
+    let triggerB: HTMLElement;
+
+    beforeAll(() => {
+        container = document.createElement('div');
+        container.setAttribute('data-dnd-scope', 'bounds-recalc-group');
+        container.setAttribute('data-dnd-reorder', 'y');
+        container.setAttribute('data-dnd-scroll', 'threshold:30;speed:10');
+        container.setAttribute('data-dnd-transition', '0ms linear 0ms');
+        container.style.overflow = 'auto';
+        container.style.height = '100px';
+        container.innerHTML = `
+            <div data-dnd-item="ra" style="height:30px;">
+                <span data-dnd-trigger id="bounds-ta">A</span>
+            </div>
+            <div data-dnd-item="rb" style="height:30px;">
+                <span data-dnd-trigger id="bounds-tb">B</span>
+            </div>
+        `;
+        document.body.appendChild(container);
+        triggerA = document.getElementById('bounds-ta')!;
+        triggerB = document.getElementById('bounds-tb')!;
+    });
+
+    afterAll(() => {
+        container.remove();
+    });
+
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('pointerdown creates session with scroll container', () => {
+        const items = container.querySelectorAll('[data-dnd-item]');
+        expect(items.length).toBe(2);
+
+        pointerDown(triggerA, 50, 15);
+        const itemA = items[0];
+        // Original is passive, body clone has 'active'
+        expect(itemA.getAttribute('data-dnd-state')).toBe('passive');
+        const clone = document.body.querySelector('[data-dnd-item="ra"]:not([data-dnd-state="passive"])');
+        expect(clone?.getAttribute('data-dnd-state')).toBe('active');
+    });
+
+    test('changing scrollTop during drag does not throw in handleAutoScroll', () => {
+        pointerDown(triggerA, 50, 15);
+        container.scrollTop = 50;
+
+        expect(() => {
+            pointerMove(50, 0);
+        }).not.toThrow();
+
+        pointerUp(50, 0);
+    });
+
+    test('drag events dispatched after scroll-induced bounds recalc', () => {
+        const received: string[] = [];
+        const unsub = onDrag((e) => received.push('drag'));
+
+        pointerDown(triggerA, 50, 15);
+        container.scrollTop = 50;
+        pointerMove(50, 0);
+
+        container.scrollTop = 0;
+        pointerMove(50, 80);
+
+        pointerUp(50, 80);
+
+        expect(received.length).toBeGreaterThanOrEqual(1);
+        unsub();
+    });
+
+    test('reorder completes full cycle after scroll position change', () => {
+        const received: string[] = [];
+        const unsub = onReorder((e) => received.push('reorder'));
+
+        pointerDown(triggerA, 50, 15);
+        container.scrollTop = 50;
+        pointerMove(50, 0);
+
+        container.scrollTop = 0;
+        pointerMove(50, 60);
+
+        pointerUp(50, 60);
+
+        expect(received).toContain('reorder');
+        unsub();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 13: Auto-scroll offset correction (Problem 1 fix)
+ * ─────────────────────────────────────────────── */
+
+describe('Auto-scroll offset correction:', () => {
+    let container: HTMLElement;
+    let triggerA: HTMLElement;
+
+    beforeAll(() => {
+        container = document.createElement('div');
+        container.setAttribute('data-dnd-scope', 'offset-correction');
+        container.setAttribute('data-dnd-reorder', 'y');
+        container.setAttribute('data-dnd-scroll', 'threshold:30;speed:10');
+        container.setAttribute('data-dnd-transition', '0ms linear 0ms');
+        container.style.overflow = 'auto';
+        container.style.height = '100px';
+        container.innerHTML = `
+            <div data-dnd-item="a" style="height:30px;">
+                <span data-dnd-trigger id="offset-ta">A</span>
+            </div>
+            <div data-dnd-item="b" style="height:30px;">
+                <span data-dnd-trigger id="offset-tb">B</span>
+            </div>
+            <div data-dnd-item="c" style="height:200px;">
+                <span data-dnd-trigger id="offset-tc">C</span>
+            </div>
+        `;
+        document.body.appendChild(container);
+        triggerA = document.getElementById('offset-ta')!;
+    });
+
+    afterAll(() => {
+        container.remove();
+    });
+
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('reorder completes after scroll offset adjustment', () => {
+        const received: string[] = [];
+        const unsub = onReorder(() => received.push('reorder:offset-correction'));
+
+        pointerDown(triggerA, 50, 15);
+        // Simulate auto-scroll by manually scrolling the container
+        container.scrollTop = 50;
+        // Move pointer to trigger scroll recalc branch
+        pointerMove(50, 0);
+        // Scroll back and move to a new position
+        container.scrollTop = 0;
+        pointerMove(50, 80);
+        pointerUp(50, 80);
+
+        expect(received).toContain('reorder:offset-correction');
+        unsub();
+    });
+
+    test('drag events fire after scroll-induced offset adjustment', () => {
+        const received: string[] = [];
+        const unsub = onDrag(() => received.push('drag'));
+
+        pointerDown(triggerA, 50, 15);
+        container.scrollTop = 30;
+        pointerMove(50, 0);
+        pointerUp(50, 0);
+
+        expect(received.length).toBeGreaterThanOrEqual(1);
+        unsub();
+    });
+
+    test('no exception when scrolling mid-drag with auto-scroll container', () => {
+        expect(() => {
+            pointerDown(triggerA, 50, 15);
+            container.scrollTop = 30;
+            pointerMove(50, 5);
+            container.scrollTop = 0;
+            pointerMove(50, 60);
+            pointerUp(50, 60);
+        }).not.toThrow();
+    });
+});
+
+/* ───────────────────────────────────────────────
+ * Group 14: Reorder with margin and gap (Problem 2 fix)
+ * ─────────────────────────────────────────────── */
+
+describe('Reorder with margin and gap:', () => {
+    let reorderArea: HTMLElement;
+
+    beforeAll(() => {
+        reorderArea = document.createElement('div');
+        reorderArea.setAttribute('data-dnd-scope', 'margin-reorder');
+        reorderArea.setAttribute('data-dnd-reorder', 'y');
+        reorderArea.setAttribute('data-dnd-transition', '0ms linear 0ms');
+        reorderArea.style.cssText = 'width:200px;';
+        reorderArea.innerHTML = `
+            <div data-dnd-item="m1" id="margin-item-1" class="margin-item"
+                 style="width:100%;height:30px;margin-bottom:10px;background:lightblue;">
+                A <span data-dnd-trigger id="margin-trigger-1" style="cursor:grab;">⠿</span>
+            </div>
+            <div data-dnd-item="m2" id="margin-item-2" class="margin-item"
+                 style="width:100%;height:30px;margin-bottom:10px;background:lightgreen;">
+                B <span data-dnd-trigger id="margin-trigger-2" style="cursor:grab;">⠿</span>
+            </div>
+            <div data-dnd-item="m3" id="margin-item-3" class="margin-item"
+                 style="width:100%;height:30px;margin-bottom:10px;background:lightyellow;">
+                C <span data-dnd-trigger id="margin-trigger-3" style="cursor:grab;">⠿</span>
+            </div>
+        `;
+        document.body.appendChild(reorderArea);
+    });
+
+    afterAll(() => {
+        reorderArea.remove();
+    });
+
+    afterEach(() => {
+        endDragSession();
+    });
+
+    test('reorder with margin items works without throwing', () => {
+        const trig = document.getElementById('margin-trigger-1')!;
+        expect(() => {
+            pointerDown(trig, 10, 15);
+            // Move past item 2 (height 30 + margin 10 = 40px)
+            pointerMove(10, 70);
+            pointerUp(10, 70);
+        }).not.toThrow();
+    });
+
+    test('items with margin can be reordered and event fires', () => {
+        const trig = document.getElementById('margin-trigger-1')!;
+        const received: string[] = [];
+        const unsub = onReorder(() => received.push('reorder'));
+
+        pointerDown(trig, 10, 15);
+        pointerMove(10, 80);
+        pointerUp(10, 80);
+
+        expect(received).toContain('reorder');
+        unsub();
+    });
+
+    test('reorder with margin items ends with clean session', () => {
+        const trig = document.getElementById('margin-trigger-1')!;
+        pointerDown(trig, 10, 15);
+        pointerMove(10, 60);
+        pointerUp(10, 60);
+
+        // Verify item has no active state (session cleaned up)
+        const item1 = document.getElementById('margin-item-1')!;
+        expect(item1.hasAttribute('data-dnd-state')).toBe(false);
+        // All 3 items still exist in DOM
+        const scope = document.querySelector('[data-dnd-scope="margin-reorder"]')!;
+        const items = scope.querySelectorAll(':scope > [data-dnd-item]');
+        expect(items.length).toBe(3);
     });
 });

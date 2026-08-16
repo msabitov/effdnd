@@ -8,7 +8,7 @@
 
 <div align="center">
 
-[![license](https://badgen.net/static/license/Apache%202.0/blue)](https://sourcecraft.dev/msabitov/effdnd/browse/LICENSE?rev=master)
+[![license](https://badgen.net/static/license/Apache%202.0/blue)](https://github.com/msabitov/effdnd/blob/master/LICENSE)
 [![npm latest package](https://badgen.net/npm/v/effdnd)](https://www.npmjs.com/package/effdnd)
 ![minified size](https://badgen.net/bundlephobia/min/effdnd)
 ![minzipped size](https://badgen.net/bundlephobia/minzip/effdnd)
@@ -16,109 +16,67 @@
 
 </div>
 
-EffDnD is a self-confident Drag and Drop library based only on the browser APIs.
+> **Declare nodes Draggable**
+>
+> Just like [HTMX](https://htmx.org/) lets you do AJAX with HTML attributes —  
+> [EffDND](https://effnd.tech/dnd/) lets you do Drag & Drop with HTML attributes.
+> **Zero configuration. Zero dependencies. ~5 KB gzipped (JS + CSS).**
 
-## Some features
-
--   lightweight
--   zero-dependency
--   framework agnostic
--   touch events support
--   customizable styles
+---
 
 ## Links
 
 -   [Docs](https://effnd.tech/dnd/)
 -   [SourceCraft](https://sourcecraft.dev/msabitov/effdnd)
--   [GitVerse](https://gitverse.ru/msabitov/effdnd)
 -   [GitHub](https://github.com/msabitov/effdnd)
-
-## Examples
-
--   [React](https://stackblitz.com/edit/effdnd-react-vitejs?file=src%2FApp.tsx)
--   [Svelte](https://stackblitz.com/edit/effdnd-svelte-vitejs?file=src%2FApp.svelte)
-
-## Installation
-
-Type in your terminal:
-
-```sh
-# npm
-npm i effdnd
-
-# pnpm
-pnpm add effdnd
-
-# yarn
-yarn add effdnd
-```
 
 ## Quick start
 
-In short, `effdnd` uses two custom web component:
-- `effdnd trigger` is triggerring drag-and-drop,
-- `effdnd-actor` indicates the areas of the layout that will participate in the drag-and-drop process (play their roles).
+**1. Install**
 
-The web component `effdnd-actor` can "play" several roles:
-
-- `item` - the item being moved.,
-- `target` - the target of the move,
-- `scope` - movement boundaries.
-
-To define both web components, simply call the `useDnD` function, and use the results of the call to create event listeners
-
-```jsx
-import { useDnD } from 'effdnd';
-
-const { observe } = useDnD();
-
-export const Component = () => {
-    const ref = useRef();
-    useEffect(() => {
-      // you can subscribe to Drag-and-Drop events
-      const unobserve = observe((e) => {
-        // the event is being processed here
-      }, ref.current);
-      // and you can unsubscribe
-      return () => unobserve();
-    });
-    return <effdnd-actor scope='top' ref={ref} >
-        <div className="targets-wrapper">
-            <effdnd-actor target='target-1'>...</effdnd-actor>
-            <effdnd-actor target='target-2'>...</effdnd-actor>
-        </div>
-        <div id="items-wrapper">
-            <effdnd-actor item='item-1'>
-                <effdnd-trigger>Trigger #1</effdnd-trigger>
-            </effdnd-actor>
-            <effdnd-actor item='item-2'>
-                <effdnd-trigger>Trigger #2</effdnd-trigger>
-            </effdnd-actor>
-        </div>
-    </effdnd-actor>;
-}
+```sh
+npm i effdnd
 ```
 
-If you are using server-side rendering just add script with `effdnd` declaration to your HTML head to keep your layout:
+**2. Add attributes to your HTML**
 
 ```html
-<head>
-    <script src="https://cdn.jsdelivr.net/npm/effdnd@3.1.0/dist/use.js"></script>
-</head>
+<ul data-dnd-scope="todo" data-dnd-reorder="y">
+  <li data-dnd-item="1">
+    Buy chocolate
+    <span data-dnd-trigger></span>
+  </li>
+  <li data-dnd-item="2">
+    Read a book
+    <span data-dnd-trigger></span>
+  </li>
+</ul>
 ```
 
-This script will also allow you to use `effdnd` as a global variable:
+**3. Import once**
 
 ```ts
-import { TUseDnD } from 'effdnd';
-
-declare global {
-    interface Window {
-        effdnd: ReturnType<TUseDnD>;
-    }
-};
-
-const unobserve = window.effdnd.observe(() => console.log('effdnd'));
+import 'effdnd';
+import 'effdnd/style.css';
 ```
 
-That's all. Enjoy simplicity.
+**That's it.** No `init()`, no factory, no wrapper.
+Just import — and your HTML comes alive.
+The CSS import is optional but brings sensible default styles for `trigger`, `item`, `scope` and `target` states.
+
+## Features
+
+- **Declarative** — behavior lives in HTML attributes, not JavaScript
+- **Framework agnostic** — works with React, Vue, Svelte, Alpine, or no framework at all
+- **SPA-ready** — `MutationObserver` picks up DOM added at runtime automatically
+- **Reorder & transfer** — independent behaviors driven by their own attributes
+- **Auto-scroll** during dragging (`data-dnd-scroll`)
+- **Cascaded styling preserved** — the moving clone is inserted into the item's own parent, so inherited and parent-selector styles apply to it
+- **Runtime theming** — style the active drag via `data-dnd-state` (`active`/`passive`) with your own CSS
+- **Event system** — `onDrop`, `onReorder`, etc. with a typed `detail`
+- **Tiny footprint** — ~5 KB gzipped (JS + CSS), zero dependencies
+- **SSR & TypeScript** — full support
+
+## License
+
+Apache 2.0
