@@ -1,10 +1,22 @@
+import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
+
 export default defineConfig({
   test: {
     browser: {
-      provider: 'playwright',
       enabled: true,
-      name: 'chromium',
+      provider: playwright(),
+      instances: [{ browser: 'chromium' }]
     },
+    coverage: {
+      provider: 'v8',
+      reporter: ['html', 'text', 'json', 'lcov'],
+      thresholds: {
+          lines: 90,
+          branches: 85,
+          functions: 90,
+          statements: 90
+      }
+    }
   }
 });

@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://effnd.tech/dnd/">
-    <img alt="effdnd" src="https://effnd.tech/dnd/logo.svg" height="256px" />
+    <img alt="EffDND: Declare nodes Draggable" src="https://effnd.tech/dnd/logo.svg" height="256px" />
   </a>
 </p>
 
@@ -10,6 +10,7 @@
 
 [![license](https://badgen.net/static/license/Apache%202.0/blue)](https://github.com/msabitov/effdnd/blob/master/LICENSE)
 [![npm latest package](https://badgen.net/npm/v/effdnd)](https://www.npmjs.com/package/effdnd)
+[![Coverage Status](https://coveralls.io/repos/github/msabitov/effdnd/badge.svg?branch=master)](https://coveralls.io/github/msabitov/effdnd?branch=master)
 ![minified size](https://badgen.net/bundlephobia/min/effdnd)
 ![minzipped size](https://badgen.net/bundlephobia/minzip/effdnd)
 ![install size](https://badgen.net/packagephobia/install/effdnd)
@@ -20,6 +21,7 @@
 >
 > Just like [HTMX](https://htmx.org/) lets you do AJAX with HTML attributes —  
 > [EffDND](https://effnd.tech/dnd/) lets you do Drag & Drop with HTML attributes.
+>
 > **Zero configuration. Zero dependencies. ~5 KB gzipped (JS + CSS).**
 
 ---
