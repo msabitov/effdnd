@@ -11,18 +11,16 @@
 [![license](https://badgen.net/static/license/Apache%202.0/blue)](https://github.com/msabitov/effdnd/blob/master/LICENSE)
 [![npm latest package](https://badgen.net/npm/v/effdnd)](https://www.npmjs.com/package/effdnd)
 [![Coverage Status](https://coveralls.io/repos/github/msabitov/effdnd/badge.svg?branch=master)](https://coveralls.io/github/msabitov/effdnd?branch=master)
-![minified size](https://badgen.net/bundlephobia/min/effdnd)
 ![minzipped size](https://badgen.net/bundlephobia/minzip/effdnd)
-![install size](https://badgen.net/packagephobia/install/effdnd)
 
 </div>
 
 > **Declare nodes Draggable**
 >
-> Just like [HTMX](https://htmx.org/) lets you do AJAX with HTML attributes —  
+> Just like [HTMX](https://htmx.org/) lets you do AJAX with HTML attributes —
 > [EffDND](https://effnd.tech/dnd/) lets you do Drag & Drop with HTML attributes.
 >
-> **Zero configuration. Zero dependencies. ~5 KB gzipped (JS + CSS).**
+> **Zero configuration. Zero dependencies. ~7 KB gzipped.**
 
 ---
 
@@ -40,44 +38,55 @@
 npm i effdnd
 ```
 
-**2. Add attributes to your HTML**
+**2. Import once**
+
+```ts
+import 'effdnd';
+```
+
+**3. Add attributes to your HTML**
 
 ```html
-<ul data-dnd-scope="todo" data-dnd-reorder="y">
-  <li data-dnd-item="1">
+<ul data-dnd-scope="name:todo" data-dnd-target="action:reorder">
+  <li data-dnd-item="name:1">
     Buy chocolate
     <span data-dnd-trigger></span>
   </li>
-  <li data-dnd-item="2">
+  <li data-dnd-item="name:2">
     Read a book
     <span data-dnd-trigger></span>
   </li>
 </ul>
 ```
 
-**3. Import once**
+**That's it.** No `init()`, no factory, no wrapper — styles are injected by the library itself.
+Nodes added at runtime are picked up automatically, so an SPA re-mount needs no re-init.
 
-```ts
-import 'effdnd';
-import 'effdnd/style.css';
+### Without a bundler (CDN)
+
+```html
+<script type="module" src="https://unpkg.com/effdnd/dist/global.js"></script>
+<script type="module">
+  effdnd.onDrop(event => console.log(event.detail.action));
+</script>
 ```
 
-**That's it.** No `init()`, no factory, no wrapper.
-Just import — and your HTML comes alive.
-The CSS import is optional but brings sensible default styles for `trigger`, `item`, `scope` and `target` states.
+The global build exposes the same API as the module entry under the `effdnd` name.
+Any CDN that serves npm packages works the same way — jsDelivr, esm.sh, or a self-hosted copy.
 
-## Features
+## What you get
 
-- **Declarative** — behavior lives in HTML attributes, not JavaScript
-- **Framework agnostic** — works with React, Vue, Svelte, Alpine, or no framework at all
-- **SPA-ready** — `MutationObserver` picks up DOM added at runtime automatically
-- **Reorder & transfer** — independent behaviors driven by their own attributes
-- **Auto-scroll** during dragging (`data-dnd-scroll`)
-- **Cascaded styling preserved** — the moving clone is inserted into the item's own parent, so inherited and parent-selector styles apply to it
-- **Runtime theming** — style the active drag via `data-dnd-state` (`active`/`passive`) with your own CSS
-- **Event system** — `onDrop`, `onReorder`, etc. with a typed `detail`
-- **Tiny footprint** — ~5 KB gzipped (JS + CSS), zero dependencies
-- **SSR & TypeScript** — full support
+-   **Declarative** — behavior lives in HTML attributes, not JavaScript
+-   **Framework agnostic** — React, Vue, Svelte, Alpine, or no framework at all
+-   **Ready-to-use scenarios** — `append`, `prepend`, `remove`, `reorder`, `keep`
+-   **Auto-scroll** during dragging (`data-dnd-scroll`)
+-   **Runtime theming** — style the drag via `data-dnd-state` (`active`/`passive`)
+-   **One typed event** — `effdnd` with a discriminated `detail.type`
+-   **SSR & TypeScript** — full support
+
+## Browser support
+
+Chrome/Edge 104, Firefox 72, Safari 14.1 — the baseline is set by the CSS `translate` property.
 
 ## License
 

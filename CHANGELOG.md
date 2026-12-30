@@ -5,6 +5,40 @@ All notable changes to [EffDND](https://github.com/msabitov/effdnd) are document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] - 2026-12-30
+
+### Added
+- `action:keep` — a target action that leaves the item where it was dropped
+- `effdnd/global` — a global `effdnd` object for pages without a bundler
+- `effdnd/utils` — DOM-free helpers, attribute readers and phase subscriptions
+- `effdnd/types` — public types only
+- `effdnd/constants` — public constants
+- lifecycle API: `sleep()`, `wakeup()`, `isSleeping()`
+- `data-dnd-styled` — opt-in built-in look for the element that carries it and its whole subtree
+
+### Changed
+
+**Structure**
+- **breaking:** the root entry exports only the lifecycle API; helpers moved to `effdnd/utils`, constants to `effdnd/constants`, types to `effdnd/types`
+- **breaking:** `init()` / `destroy()` are removed — the manager is always on; use `sleep()` / `wakeup()` instead
+- **breaking:** `trigger()` is renamed to `triggerAttrs()`; `targetAttrs()`, `itemAttrs()`, `scopeAttrs()`, `disabledAttrs()` are added
+- **breaking:** `getItemSiblings()` is renamed to `getItemPeers()`; `getReorderContainer()` is removed
+
+**Functionality**
+- **breaking:** a single `effdnd` event replaces all previous events; the phase lives in `detail.type`, and the subscriptions are `onDragStart`, `onDrag`, `onDragEnter`, `onDragLeave`, `onDrop`, `onDragEnd`; `onReorder` and `onTransfer` are removed
+- **breaking:** `detail` is a discriminated union per phase
+- **breaking:** attribute values use `name:` — `data-dnd-item="name:1"`, `data-dnd-scope="name:todo"`, `data-dnd-target="action:append;name:trash"`
+- **breaking:** `data-dnd-reorder` and `data-dnd-transfer` are replaced by `data-dnd-target="action:..."` with `append`, `prepend`, `remove`, `reorder`, `keep`
+- **breaking:** `target:` in a trigger matches exact names; a comma-separated list selects several targets
+- **breaking:** `data-dnd-disabled` disables the element that carries it and is inherited by the whole subtree, so it applies to every role
+- **breaking:** a missing named scope resolves to `null` instead of the document root
+
+**Styles**
+- **breaking:** `effdnd/style.css` is removed — styles are injected automatically on import
+- **breaking:** the built-in look is no longer applied by default; `touch-action: none` still applies to every trigger
+- **breaking:** tuning moved from attributes (`data-dnd-transition`, `dist:`, `data-dnd-scroll="threshold:..;speed:.."`) to the `--effdnd-*` CSS variables; the default drag threshold is 4px
+- **breaking:** built-in trigger icons are removed
+
 ## [4.0.1] - 2026-08-17
 
 ### Added
@@ -102,6 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+[5.0.0]: https://github.com/msabitov/effdnd
 [4.0.1]: https://github.com/msabitov/effdnd
 [4.0.0]: https://github.com/msabitov/effdnd/commit/7c2a928a63296fa167aa4da4825d4b72cbf4ba7b
 [3.1.0]: https://github.com/msabitov/effdnd/commit/079379229eeb6aef04492b9d7019a5440f3efb42
