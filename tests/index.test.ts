@@ -72,6 +72,20 @@ describe('Client', () => {
     const losePointerCapture = () =>
         document.body.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
 
+    const loseCaptureOn = (element: HTMLElement) =>
+        element.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
+
+    const touch = (type: string, element: EventTarget, clientX: number, clientY: number) =>
+        element.dispatchEvent(new PointerEvent(type, {
+            button: 0,
+            clientX,
+            clientY,
+            pointerType: 'touch',
+            isPrimary: true,
+            bubbles: true,
+            cancelable: true,
+        }));
+
     const keyDown = (key: string, extra: object = {}) =>
         document.body.dispatchEvent(new KeyboardEvent('keydown', {
             key, bubbles: true, cancelable: true, ...extra,
@@ -1174,6 +1188,37 @@ describe('Client', () => {
             offEnd();
         });
 
+        test('losePointerCapture on the trigger does not cancel', async () => {
+            const wrapper = appendWrapper(reorderZone());
+            const zone = query(wrapper, SELECTORS.SCOPE);
+            const [first, second, third] = items(wrapper);
+            const onDragEndFn = vi.fn();
+            const offEnd = onDragEnd(onDragEndFn);
+
+            const from = centerOf(triggers(wrapper)[0]);
+            const to = centerOf(triggers(wrapper)[1]);
+
+            pointerDown(triggers(wrapper)[0], from.x, from.y);
+            pointerMove(to.x, to.y + 1);
+            await nextFrame();
+            expect(itemIndex(zone, first)).toBe(1);
+
+            // a touch pointer is implicitly captured by the trigger,
+            // so moving capture to the body releases it there
+            loseCaptureOn(triggers(wrapper)[0]);
+            await nextFrame();
+
+            expect(onDragEndFn).not.toHaveBeenCalled();
+            expect(itemIndex(zone, first)).toBe(1);
+
+            pointerUp(to.x, to.y + 1);
+            expect(itemOrder(zone)).toEqual([second, first, third]);
+            expect(onDragEndFn).toHaveBeenCalledTimes(1);
+            expect(onDragEndFn.mock.calls[0][0].detail.canceled).toBe(false);
+
+            offEnd();
+        });
+
         test('losePointerCapture cancels', async () => {
             const wrapper = appendWrapper(reorderZone());
             const zone = query(wrapper, SELECTORS.SCOPE);
@@ -1199,6 +1244,79 @@ describe('Client', () => {
 
             offDrop();
             offEnd();
+        });
+    });
+
+    describe('Touch', () => {
+        test('locks touch-action on the trigger for the gesture', () => {
+            const wrapper = appendWrapper(scope('name:touch-action', 'style="width:300px;"',
+                item('name:card', 'style="height:30px;"', trigger())));
+            const triggerElement = query(wrapper, SELECTORS.TRIGGER);
+            const { x, y } = centerOf(triggerElement);
+
+            pointerDown(triggerElement, x, y);
+            expect(triggerElement.style.touchAction).toBe('none');
+
+            pointerUp(x, y);
+            expect(triggerElement.style.touchAction).toBe('');
+        });
+
+        test('a touch drag survives the implicit capture handoff', async () => {
+            const wrapper = appendWrapper(scope('name:touch', 'style="width:300px;"',
+                item('name:card', 'style="height:30px;"', trigger()),
+                target(`action:${ACTIONS.APPEND}`, 'style="height:40px;background:#ddd;"')));
+            const card = query(wrapper, SELECTORS.ITEM);
+            const triggerElement = query(wrapper, SELECTORS.TRIGGER);
+            const targetElement = query(wrapper, SELECTORS.TARGET);
+            const onDropFn = vi.fn();
+            const onDragEndFn = vi.fn();
+            const offDrop = onDrop(onDropFn);
+            const offEnd = onDragEnd(onDragEndFn);
+
+            const from = centerOf(triggerElement);
+            const to = centerOf(targetElement);
+
+            touch('pointerdown', triggerElement, from.x, from.y);
+            touch('pointermove', document.body, to.x, to.y);
+            await nextFrame();
+            expect(targetElement.getAttribute(ATTRS.STATE)).toBe(STATES.ACTIVE);
+
+            // the browser releases the implicit capture from the trigger
+            // as soon as the body takes it over
+            loseCaptureOn(triggerElement);
+            await nextFrame();
+            expect(onDragEndFn).not.toHaveBeenCalled();
+            expect(targetElement.getAttribute(ATTRS.STATE)).toBe(STATES.ACTIVE);
+
+            touch('pointerup', document.body, to.x, to.y);
+
+            expect(card.parentElement).toBe(targetElement);
+            expect(onDropFn).toHaveBeenCalledTimes(1);
+            expect(onDragEndFn).toHaveBeenCalledTimes(1);
+            expect(onDragEndFn.mock.calls[0][0].detail.canceled).toBe(false);
+
+            offDrop();
+            offEnd();
+        });
+
+        test('a touch drag reorders', async () => {
+            const wrapper = appendWrapper(scope('name:touch-reorder',
+                `${ATTRS.TARGET}="action:${ACTIONS.REORDER};axis:y" style="width:200px;"`,
+                item('name:first', 'style="height:30px;"', trigger()),
+                item('name:second', 'style="height:30px;"', trigger())));
+            const zone = query(wrapper, SELECTORS.SCOPE);
+            const [first, second] = items(wrapper);
+            const from = centerOf(triggers(wrapper)[0]);
+            const to = centerOf(triggers(wrapper)[1]);
+
+            touch('pointerdown', triggers(wrapper)[0], from.x, from.y);
+            touch('pointermove', document.body, to.x, to.y + 1);
+            await nextFrame();
+            loseCaptureOn(triggers(wrapper)[0]);
+            await nextFrame();
+            touch('pointerup', document.body, to.x, to.y + 1);
+
+            expect(itemOrder(zone)).toEqual([second, first]);
         });
     });
 

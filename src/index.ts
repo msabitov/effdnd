@@ -195,6 +195,10 @@ interface DragSession {
      */
     trigger: HTMLElement;
     /**
+     * Element that owns pointer capture
+     */
+    captureTarget: HTMLElement;
+    /**
      * Element being dragged
      */
     item: HTMLElement;
@@ -308,6 +312,7 @@ interface DragSession {
     restore: {
         pointerEvents: string;
         touchAction: string;
+        triggerTouchAction: string;
         cursor: string;
     };
 }
@@ -373,7 +378,7 @@ class DnDManager {
         this.doc.addEventListener(EVENT_POINTER_MOVE, this.onPointerMove, listenerOptions);
         this.doc.addEventListener(EVENT_POINTER_UP, this.onPointerUp, listenerOptions);
         this.doc.addEventListener(EVENT_POINTER_CANCEL, this.onPointerCancel, listenerOptions);
-        this.doc.addEventListener(EVENT_LOST_CAPTURE, this.onPointerCancel, listenerOptions);
+        this.doc.addEventListener(EVENT_LOST_CAPTURE, this.onLostCapture, listenerOptions);
         this.doc.addEventListener(EVENT_KEY_DOWN, this.onKeyDown, listenerOptions);
         this.doc.addEventListener(EVENT_SCROLL, this.onScroll, scrollListenerOptions);
     }
@@ -382,7 +387,7 @@ class DnDManager {
         this.doc.removeEventListener(EVENT_POINTER_MOVE, this.onPointerMove, listenerOptions);
         this.doc.removeEventListener(EVENT_POINTER_UP, this.onPointerUp, listenerOptions);
         this.doc.removeEventListener(EVENT_POINTER_CANCEL, this.onPointerCancel, listenerOptions);
-        this.doc.removeEventListener(EVENT_LOST_CAPTURE, this.onPointerCancel, listenerOptions);
+        this.doc.removeEventListener(EVENT_LOST_CAPTURE, this.onLostCapture, listenerOptions);
         this.doc.removeEventListener(EVENT_KEY_DOWN, this.onKeyDown, listenerOptions);
         this.doc.removeEventListener(EVENT_SCROLL, this.onScroll, scrollListenerOptions);
     }
@@ -443,6 +448,7 @@ class DnDManager {
         const session: DragSession = {
             pointerId,
             trigger,
+            captureTarget: this.doc.body ?? this.doc.documentElement,
             item,
             clone,
             scope,
@@ -475,6 +481,7 @@ class DnDManager {
             restore: {
                 pointerEvents: item.style.pointerEvents,
                 touchAction: item.style.touchAction,
+                triggerTouchAction: trigger.style.touchAction,
                 cursor: scope.style.cursor,
             },
         };
@@ -488,6 +495,9 @@ class DnDManager {
         // set styles
         item.style.pointerEvents = 'none';
         item.style.touchAction = 'none';
+        // the gesture starts on the trigger, so it is the element
+        // whose `touch-action` decides whether the browser scrolls instead of dragging
+        trigger.style.touchAction = 'none';
         scope.style.cursor = 'grabbing';
         this.setState(item, STATES.PASSIVE);
         for (const target of targets) this.setState(target, STATES.PASSIVE);
@@ -527,7 +537,7 @@ class DnDManager {
         if (!session.captured) {
             session.captured = true;
             try {
-                this.doc.body?.setPointerCapture(e.pointerId);
+                session.captureTarget.setPointerCapture(e.pointerId);
             } catch {
                 /* synthetic events have no active pointer */
             }
@@ -599,6 +609,16 @@ class DnDManager {
         const e = event as PointerEvent;
         const session = this.sessionFor(e);
         if (!session) return;
+        this.finish(session, true);
+    };
+
+    /**
+     * Capture is lost when the capture target leaves the document
+     */
+    private onLostCapture = (event: Event): void => {
+        const e = event as PointerEvent;
+        const session = this.sessionFor(e);
+        if (!session || e.target !== session.captureTarget) return;
         this.finish(session, true);
     };
 
@@ -991,6 +1011,7 @@ class DnDManager {
 
         session.item.style.pointerEvents = session.restore.pointerEvents;
         session.item.style.touchAction = session.restore.touchAction;
+        session.trigger.style.touchAction = session.restore.triggerTouchAction;
         session.scope.style.cursor = session.restore.cursor;
         session.clone.remove();
 

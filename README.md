@@ -11,7 +11,7 @@
 [![license](https://badgen.net/static/license/Apache%202.0/blue)](https://github.com/msabitov/effdnd/blob/master/LICENSE)
 [![npm latest package](https://badgen.net/npm/v/effdnd)](https://www.npmjs.com/package/effdnd)
 [![Coverage Status](https://coveralls.io/repos/github/msabitov/effdnd/badge.svg?branch=master)](https://coveralls.io/github/msabitov/effdnd?branch=master)
-![minzipped size](https://badgen.net/bundlephobia/minzip/effdnd)
+![npm package minimized gzipped size](https://img.shields.io/bundlejs/size/effdnd)
 
 </div>
 
@@ -20,7 +20,7 @@
 > Just like [HTMX](https://htmx.org/) lets you do AJAX with HTML attributes —
 > [EffDND](https://effnd.tech/dnd/) lets you do Drag & Drop with HTML attributes.
 >
-> **Zero configuration. Zero dependencies. ~7 KB gzipped.**
+> **Zero configuration. Zero dependencies.**
 
 ---
 

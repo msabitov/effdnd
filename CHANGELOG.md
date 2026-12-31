@@ -5,6 +5,17 @@ All notable changes to [EffDND](https://github.com/msabitov/effdnd) are document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.1] - 2026-12-31
+
+### Fixed
+
+- a bug with touch events handling (tests added)
+
+### Changed
+
+- increased the branches threshold in the Vitest configuration
+- minor README edits
+
 ## [5.0.0] - 2026-12-30
 
 ### Added
@@ -136,8 +147,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[5.0.0]: https://github.com/msabitov/effdnd
-[4.0.1]: https://github.com/msabitov/effdnd
+[5.0.1]: https://github.com/msabitov/effdnd
+[5.0.0]: https://github.com/msabitov/effdnd/commit/ed0c4c9267dde2bd0b47420cf8a6096be0a42059
+[4.0.1]: https://github.com/msabitov/effdnd/commit/bcce22a93f8300445111b91934fb494780747178
 [4.0.0]: https://github.com/msabitov/effdnd/commit/7c2a928a63296fa167aa4da4825d4b72cbf4ba7b
 [3.1.0]: https://github.com/msabitov/effdnd/commit/079379229eeb6aef04492b9d7019a5440f3efb42
 [3.0.0]: https://github.com/msabitov/effdnd/commit/aaed371ca9222e3a32ca9c0aad08113c38742ce8
