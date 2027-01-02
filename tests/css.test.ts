@@ -120,6 +120,52 @@ describe('Styles', () => {
             }
         });
 
+        test('falls back when the CSSStyleSheet constructor throws', () => {
+            const registry = globalThis as unknown as Record<symbol, CSSStyleSheet | undefined>;
+            const saved = registry[STYLESHEET_SYMBOL];
+
+            delete registry[STYLESHEET_SYMBOL];
+            vi.stubGlobal('CSSStyleSheet', class {
+                constructor() {
+                    throw new TypeError('Illegal constructor');
+                }
+            });
+            try {
+                adoptStyles(document);
+                const style = document.getElementById(STYLE_ID);
+                expect(style?.textContent).toBe(STYLES);
+            } finally {
+                vi.unstubAllGlobals();
+                registry[STYLESHEET_SYMBOL] = saved;
+                document.getElementById(STYLE_ID)?.remove();
+            }
+        });
+
+        test('falls back when adoptedStyleSheets is unavailable', () => {
+            const registry = globalThis as unknown as Record<symbol, CSSStyleSheet | undefined>;
+            const saved = registry[STYLESHEET_SYMBOL];
+            const appendChild = vi.fn();
+            const fakeDoc = {
+                adoptedStyleSheets: undefined,
+                getElementById: () => null,
+                createElement: () => ({ id: '', textContent: '' }),
+                head: { appendChild },
+                documentElement: null,
+            } as unknown as Document;
+
+            delete registry[STYLESHEET_SYMBOL];
+            try {
+                adoptStyles(fakeDoc);
+                expect(appendChild).toHaveBeenCalledOnce();
+                expect(appendChild.mock.calls[0][0]).toMatchObject({
+                    id: STYLE_ID,
+                    textContent: STYLES,
+                });
+            } finally {
+                registry[STYLESHEET_SYMBOL] = saved;
+            }
+        });
+
         test('every rule parses', () => {
             const sheet = new CSSStyleSheet();
             sheet.replaceSync(STYLES);

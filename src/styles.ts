@@ -40,30 +40,46 @@ export const STYLES =
     `${scoped(`${TARGET}[${STATE}="passive"]`)}{outline:.2rem dashed currentColor;outline-offset:.1rem}` +
     `${scoped(`${TARGET}[${STATE}="active"]`)}{outline:.2rem solid currentColor;outline-offset:.1rem}`;
 
-const createSheet = (css: string): CSSStyleSheet | null => {
+/**
+ * Construct the stylesheet once per page
+ */
+const createSheet = (): CSSStyleSheet | null => {
     if (typeof CSSStyleSheet === 'undefined') return null;
-    const sheet = new CSSStyleSheet();
-    if (typeof sheet.replaceSync !== 'function') return null;
-    sheet.replaceSync(css);
-    return sheet;
+    try {
+        const sheet = new CSSStyleSheet();
+        if (typeof sheet.replaceSync !== 'function') return null;
+        sheet.replaceSync(STYLES);
+        return sheet;
+    } catch {
+        // some browsers expose the constructor but throw on `new`
+        return null;
+    }
+};
+
+/**
+ * Adopt the default stylesheet into a document
+ * @description
+ * `false` when the document cannot adopt stylesheets
+ * or the stylesheet cannot be constructed
+ */
+const tryAdopt = (doc: Document): boolean => {
+    if (!Array.isArray(doc.adoptedStyleSheets)) return false;
+    const registry = globalThis as unknown as Record<symbol, CSSStyleSheet | undefined>;
+    const sheet = registry[STYLESHEET_SYMBOL] ?? createSheet();
+    if (!sheet) return false;
+    registry[STYLESHEET_SYMBOL] = sheet;
+    if (!doc.adoptedStyleSheets.includes(sheet)) doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+    return true;
 };
 
 /**
  * Adopt the default stylesheet once per document
  */
 export const adoptStyles = (doc: Document): void => {
-    const registry = globalThis as unknown as Record<symbol, CSSStyleSheet | undefined>;
-    const sheet = registry[STYLESHEET_SYMBOL] ?? createSheet(STYLES);
-
-    if (!sheet) {
-        if (doc.getElementById(STYLE_ID)) return;
-        const style = doc.createElement('style');
-        style.id = STYLE_ID;
-        style.textContent = STYLES;
-        doc.head.appendChild(style);
-    } else {
-        registry[STYLESHEET_SYMBOL] = sheet;
-        if (doc.adoptedStyleSheets.includes(sheet)) return;
-        doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
-    }
+    if (tryAdopt(doc)) return;
+    if (doc.getElementById(STYLE_ID)) return;
+    const style = doc.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = STYLES;
+    (doc.head ?? doc.documentElement)?.appendChild(style);
 };

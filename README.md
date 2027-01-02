@@ -86,7 +86,7 @@ Any CDN that serves npm packages works the same way — jsDelivr, esm.sh, or a s
 
 ## Browser support
 
-Chrome/Edge 104, Firefox 72, Safari 14.1 — the baseline is set by the CSS `translate` property.
+The baseline is set by the CSS `translate` property and `:where()` — see [caniuse](https://caniuse.com/mdn-css_properties_translate). Constructable stylesheets are used when available and fall back to a `<style>` element otherwise.
 
 ## License
 

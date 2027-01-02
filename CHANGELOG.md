@@ -5,6 +5,17 @@ All notable changes to [EffDND](https://github.com/msabitov/effdnd) are document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.2] - 2027-01-02
+
+### Fixed
+
+- styles are no longer lost when the browser exposes `CSSStyleSheet` but throws on `new` — the `<style>` fallback now runs
+- the `<style>` fallback no longer fails when `document.head` is missing
+
+### Changed
+
+- the browser baseline is documented via caniuse instead of hard-coded version numbers
+
 ## [5.0.1] - 2026-12-31
 
 ### Fixed
@@ -147,7 +158,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[5.0.1]: https://github.com/msabitov/effdnd
+[5.0.2]: https://github.com/msabitov/effdnd
+[5.0.1]: https://github.com/msabitov/effdnd/commit/83a03670090f121ec17e965dab80954d500c1781
 [5.0.0]: https://github.com/msabitov/effdnd/commit/ed0c4c9267dde2bd0b47420cf8a6096be0a42059
 [4.0.1]: https://github.com/msabitov/effdnd/commit/bcce22a93f8300445111b91934fb494780747178
 [4.0.0]: https://github.com/msabitov/effdnd/commit/7c2a928a63296fa167aa4da4825d4b72cbf4ba7b
